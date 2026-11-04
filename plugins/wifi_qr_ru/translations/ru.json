@@ -1,0 +1,18 @@
+{
+  "_meta": {
+    "name": "Русский"
+  },
+  "screen": {
+    "helpers_empty": "Заполните оба поля Wi-Fi"
+  },
+  "app": {
+    "name": "Wi-Fi QR RU",
+    "summary": "Позволяет гостям отсканировать QR-код для быстрого подключения к вашей сети Wi-Fi.",
+    "tile_name": "Wi-Fi QR",
+    "tile_example": "Сканируйте для входа в Wi-Fi",
+    "wifi_ssid": "Сущность имени Wi-Fi (SSID)",
+    "wifi_ssid_hint": "Вспомогательный элемент input_text, содержащий название сети (SSID).",
+    "wifi_password": "Сущность пароля Wi-Fi",
+    "wifi_password_hint": "Вспомогательный элемент input_text, содержащий пароль от сети Wi-Fi."
+  }
+}

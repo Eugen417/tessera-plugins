@@ -1,6 +1,6 @@
 id: weather_informer
 version: 0.2.3
-api: "0.10"
+api: "0.15"
 icon: weather-partly-cloudy
 maintainer: ojgensapurin
 license: MIT

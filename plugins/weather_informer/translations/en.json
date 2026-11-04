@@ -1,4 +1,7 @@
 {
+  "_meta": {
+    "name": "English"
+  },
   "app": {
     "name": "Weather Informer",
     "summary": "Beautiful full-screen weather dashboard.",

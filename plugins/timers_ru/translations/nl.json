@@ -1,0 +1,53 @@
+{
+  "_meta": {
+    "name": "Nederlands"
+  },
+  "screen": {
+    "timer": "Timer",
+    "stopwatch": "Stopwatch",
+    "add_10s": "+10s",
+    "add_1m": "+1m",
+    "add_10m": "+10m",
+    "add_1h": "+1u",
+    "start": "Start",
+    "pause": "Pauze",
+    "resume": "Verder",
+    "cancel": "Stoppen",
+    "reset": "Wissen",
+    "stop": "Stop",
+    "lap": "Ronde",
+    "done": "Klaar",
+    "ready": "Tijd erbij",
+    "paused": "Gepauzeerd",
+    "of": "van {time}",
+    "ends": "klaar om {time}",
+    "lap_n": "Ronde {n}",
+    "no_clock": "Wacht op de klok",
+    "unavailable": "Niet beschikbaar",
+    "opens_when_done": "Openen als hij klaar is",
+    "sound": "Geluid",
+    "minutes": "{n} min",
+    "hours": "{h} u {m}",
+    "under_minute": "< 1 min"
+  },
+  "app": {
+    "name": "Timers",
+    "summary": "Een keukenwekker die je zet met +10s, +1m, +10m en +1u, en een stopwatch met rondetijden.",
+    "timer_name": "Timer",
+    "timer_example": "Pasta, 5:46 van 8:00",
+    "stopwatch_name": "Stopwatch",
+    "stopwatch_example": "12:34, ronde 3",
+    "timer_card": "Timer",
+    "stopwatch_card": "Stopwatch",
+    "setting_opens": "Timer openen als hij klaar is",
+    "setting_opens_hint": "Een timer op het scherm opent zijn kaart als de tijd om is, welke pagina er ook staat.",
+    "part_sound": "Piepen als een timer klaar is",
+    "part_sound_hint": "Drie piepjes om de twee seconden, een minuut lang of tot je op Stop tikt. Volgt het volume van het scherm.",
+    "setting_sound": "Geluid van de timer",
+    "setting_sound_hint": "De piepjes als een timer klaar is, op een scherm met een speaker. Ze volgen het volume van het scherm.",
+    "bar_timer": "Lopende timer",
+    "bar_timer_example": "6 min",
+    "bar_stopwatch": "Lopende stopwatch",
+    "bar_stopwatch_example": "12 min"
+  }
+}

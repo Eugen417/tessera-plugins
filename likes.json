@@ -1,6 +1,30 @@
 {
  "format": 1,
  "likes": {
-  "ov_departures": 1
+  "buienradar": 1,
+  "cinema": 2,
+  "custom_card": 14,
+  "dwd_rain": 1,
+  "electricity_price": 1,
+  "energy_flow": 4,
+  "flip_clock": 5,
+  "new_music": 3,
+  "ov_departures": 3,
+  "photo_clock": 2,
+  "photo_slideshow": 3,
+  "picture_frame": 1,
+  "screen_camera": 1,
+  "status_tile": 1,
+  "tankerkoenig": 2,
+  "tap_sound": 2,
+  "thermo_dial": 2,
+  "vinyl_deck": 1,
+  "voice_assist": 4,
+  "waste_collection": 8,
+  "waste_overview": 2,
+  "waze_traveltime": 2,
+  "weather_warnings": 1,
+  "wifi_qr": 2,
+  "world_clock": 2
  }
 }

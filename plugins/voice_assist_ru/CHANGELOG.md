@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1 - 2026-11-04
+- Updated Russian localization and namespace for voice_assist_ru.
+
 ## 0.4.0 - 2026-10-25
 - The voice assistant takes its turn with the screen's other sounds. A doorbell's ring stops the wake word while someone is at the door and lets it listen again after; a question pauses music that plays, and the music stays paused after the answer, as it does for a ring.
 - Needs Tessera with plugin API 0.19 (dev); update the screen with it.

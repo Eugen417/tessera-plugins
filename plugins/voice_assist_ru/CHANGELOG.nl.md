@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 0.4.1 - 2026-11-04
+- Russische lokalisatie en naamruimte bijgewerkt voor voice_assist_ru.
+
 ## 0.4.0 - 2026-10-25
 - De spraakassistent wacht zijn beurt af met de andere geluiden van het scherm. Een deurbel stopt het wekwoord zolang er iemand voor de deur staat en laat het daarna weer luisteren; een vraag pauzeert muziek die speelt, en de muziek blijft na het antwoord gepauzeerd, net als na de deurbel.
 - Heeft Tessera met plugin-API 0.19 (dev) nodig; werk het scherm daarmee bij.

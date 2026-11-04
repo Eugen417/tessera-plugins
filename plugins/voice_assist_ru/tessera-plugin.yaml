@@ -5,7 +5,7 @@
 # sound while Assist thinks (components/voice_assist/sounds). It needs a microphone, a speaker and a media player, which
 # a board brings (features/audio.yaml) or a plugin.
 id: voice_assist_ru
-version: 0.4.0
+version: 0.4.1
 api: "0.19"
 icon: robot
 maintainer: MaxGramser

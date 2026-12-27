@@ -8,7 +8,7 @@
    "homes": 30
   },
   "birthdays": {
-   "likes": 0,
+   "likes": 1,
    "rating": null,
    "ratings": 1,
    "homes": 5
@@ -23,7 +23,7 @@
    "likes": 1,
    "rating": 4.4,
    "ratings": 5,
-   "homes": 13
+   "homes": 14
   },
   "creality": {
    "likes": 1,
@@ -40,8 +40,8 @@
   "custom_card": {
    "likes": 44,
    "rating": 4.6,
-   "ratings": 168,
-   "homes": 128
+   "ratings": 169,
+   "homes": 127
   },
   "energy_flow": {
    "likes": 27,
@@ -50,7 +50,7 @@
    "homes": 2
   },
   "energy_flow_plus": {
-   "likes": 4,
+   "likes": 5,
    "rating": null,
    "ratings": 1,
    "homes": 4
@@ -63,8 +63,8 @@
   },
   "jellyfin": {
    "likes": 0,
-   "rating": 3.7,
-   "ratings": 3,
+   "rating": 4,
+   "ratings": 4,
    "homes": 13
   },
   "loctek_desk": {
@@ -76,7 +76,7 @@
   "ora": {
    "likes": 27,
    "rating": 4.8,
-   "ratings": 100,
+   "ratings": 101,
    "homes": 110
   },
   "pentair_pool": {
@@ -113,13 +113,13 @@
    "likes": 7,
    "rating": 4.8,
    "ratings": 8,
-   "homes": 25
+   "homes": 28
   },
   "radio": {
    "likes": 6,
    "rating": 4.7,
    "ratings": 13,
-   "homes": 23
+   "homes": 27
   },
   "scmt": {
    "likes": 3,
@@ -130,14 +130,14 @@
   "screen_camera": {
    "likes": 41,
    "rating": 4.7,
-   "ratings": 181,
-   "homes": 139
+   "ratings": 183,
+   "homes": 140
   },
   "select_buttons": {
    "likes": 6,
    "rating": 4.5,
    "ratings": 13,
-   "homes": 35
+   "homes": 33
   },
   "status_tile": {
    "likes": 19,
@@ -155,7 +155,7 @@
    "likes": 22,
    "rating": 4.6,
    "ratings": 72,
-   "homes": 79
+   "homes": 80
   },
   "timers": {
    "likes": 17,
@@ -166,8 +166,8 @@
   "toothbrush": {
    "likes": 5,
    "rating": 4.6,
-   "ratings": 14,
-   "homes": 11
+   "ratings": 15,
+   "homes": 10
   },
   "utility_stats": {
    "likes": 1,

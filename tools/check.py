@@ -68,7 +68,27 @@ API_PARTS = [((0, 9), re.compile(r'Font::DIGITS|\bui::covers\s*\(|Tone::GOOD|\bu
              # A popup (docs/FIRMWARE_API.md, "A popup").
              ((0, 18), re.compile(r'\bshow_popup\s*\(|\bclose_popup\s*\(|\bpopup_shown\s*\(|\bPopup(?:Context|Width)?\b'
                                   r'|\bui::animate\s*\(|\bui::still\s*\(|\bMotion::'),
-              'a popup (show_popup, close_popup, popup_shown, Popup, PopupContext, PopupWidth), ui::animate and ui::still')]
+              'a popup (show_popup, close_popup, popup_shown, Popup, PopupContext, PopupWidth), ui::animate and ui::still'),
+             # A card's own colour (docs/FIRMWARE_API.md, "The card's own colour").
+             ((0, 26), re.compile(r'\bui::set_card_color\s*\(|\bui::card_color\s*\(|\bCardColor\b'),
+              "a card's own colour (ui::set_card_color, ui::card_color, CardColor)"),
+             # A part turned, an instrument's roles, a popup with pictures (docs/FIRMWARE_API.md, 0.27).
+             ((0, 27), re.compile(r'\bui::rotate\s*\(|\btheme::INSTRUMENT(?:_LINE|_INK|_MUTED|_GLOW)?\b'
+                                  r'|\bshow_popup\s*\(\s*[^,()]+,\s*"'),
+              "ui::rotate, the instrument roles (theme::INSTRUMENT...) and show_popup with a popup's id"),
+             # A card that is an instrument's face (docs/FIRMWARE_API.md, "The card's own colour", 0.28).
+             ((0, 28), re.compile(r'\bCardColor::INSTRUMENT\b'), "a card that is an instrument's face (CardColor::INSTRUMENT)"),
+             # The clocks' digits and a sound louder than the screen (docs/FIRMWARE_API.md, 0.29).
+             ((0, 29), re.compile(r'\bFont::DIGITS_(?:LARGE|PAGE)\b|\baudio::(?:raise|restore)_volume\s*\('),
+              "the clocks' digits (Font::DIGITS_LARGE, DIGITS_PAGE) and audio::raise_volume and restore_volume"),
+             # A line that rolls (docs/FIRMWARE_API.md, "A line that rolls").
+             ((0, 30), re.compile(r'\bui::marquee\s*\('), 'a line that rolls (ui::marquee)'),
+             # More fields of a wish (docs/FIRMWARE_API.md, "Values a finger changes").
+             ((0, 31), re.compile(r'\bWish::(?:SHUFFLE|REPEAT|VOLUME|OPTION|NUMBER|TEMPERATURE|HVAC_MODE|FAN_MODE|SWING_MODE|HUMIDIFIER_MODE)\b'),
+              'the fields of tessera::wish besides PLAYING, MUTED and ON_OFF'),
+             # The SD card (docs/FIRMWARE_API.md, "The SD card").
+             ((0, 33), re.compile(r'\b(?:tessera::sd\b|sd::(?:card|address)\s*\(|sd::(?:Folder|File)\b)'), 'the SD card (tessera::sd)'),
+             ((0, 34), re.compile(r'\bui::dissolve\s*\('), 'a photo that dissolves into the next (ui::dissolve)')]
 
 # Forms of the C++ API a minor took away (docs/FIRMWARE_API.md, "Versions"): a plugin that still uses one fails its
 # screen's build at that call on a core of that minor or later, whatever its `api` says, since such a minor is not in
@@ -486,6 +506,10 @@ PYTHON_WRITES = {'write_text', 'write_bytes', 'unlink', 'mkdir', 'rmdir', 'renam
 PYTHON_DUNDERS = {'__file__', '__name__', '__doc__', '__init__', '__call__', '__eq__', '__hash__', '__repr__', '__str__',
                   '__lt__', '__le__', '__gt__', '__ge__', '__len__', '__iter__', '__getitem__', '__contains__',
                   '__post_init__', '__slots__', '__enter__', '__exit__', '__version__', '__all__'}
+# The version a registry component asks for (add_idf_component's ref): one version, 1.8.2 or 1.3.0~1 (a registry
+# revision), or a commit of a git source. Never ^1.8.0, ~3.3.12, >=0.8.0, 2.5.* or none: a range takes whatever the
+# registry has newest at each build, so a library's release changes a screen's build that nobody changed.
+IDF_REF = re.compile(r'\d+(\.\d+)*(~\d+)?|[0-9a-f]{40}')
 PYTHON_PLACES = ('/config', '/data', '/homeassistant', '/root', '/home', '/etc', '/proc', '/sys', '/run', '/var', '/tmp',
                  '/ssl', '/share', '/media', '/addons', '/backup', '/usr', '/opt', '/mnt')
 
@@ -527,6 +551,11 @@ def check_python(folder, name, path):
                 no(node, f'import {full}: that part of ESPHome runs commands, fetches or reaches files of its own')
         if isinstance(node, ast.Call):
             func = node.func
+            if (func.id if isinstance(func, ast.Name) else getattr(func, 'attr', None)) == 'add_idf_component':
+                ref = next((keyword.value for keyword in node.keywords if keyword.arg == 'ref'), None)
+                if not (isinstance(ref, ast.Constant) and isinstance(ref.value, str) and IDF_REF.fullmatch(ref.value)):
+                    no(node, 'add_idf_component(): a registry component asks for one version, written out as ref '
+                             '("1.8.2", "1.3.0~1" or a commit), never a range')
             if isinstance(func, ast.Name) and func.id in PYTHON_CALLS:
                 no(node, f'{func.id}(): a component has no use for it')
             if isinstance(func, ast.Attribute):
@@ -579,10 +608,26 @@ def check_store_image(folder, name):
     return STORE_IMAGE
 
 
+def check_links(folder, name):
+    """No symbolic link anywhere in a plugin: one can name a file outside it, and the README, the changelog and the
+    texts are published in the index as they are read."""
+    folder = Path(folder)
+    if folder.is_symlink():
+        fail(name, 'the plugin\'s folder is a symbolic link')
+    for where, folders, files in os.walk(folder):
+        if '.git' in folders:
+            folders.remove('.git')
+        for item in folders + files:
+            path = Path(where) / item
+            if path.is_symlink():
+                fail(name, f'{path.relative_to(folder)} is a symbolic link; a plugin holds its files themselves')
+
+
 def check_folder(folder):
     """(raw manifest, translations, readmes, changelogs) of a plugin folder, or SystemExit with what is wrong."""
     folder = Path(folder)
     name = folder.name
+    check_links(folder, name)
     try:
         raw = yaml.safe_load((folder / 'tessera-plugin.yaml').read_text(encoding='utf-8'))
     except (OSError, yaml.YAMLError) as error:

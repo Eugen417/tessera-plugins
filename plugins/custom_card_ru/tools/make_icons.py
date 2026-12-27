@@ -22,7 +22,7 @@ def main():
         '// Written by tools/make_icons.py from Tessera\'s icon set (screen_manager/app/tile_icons.py): do not edit.',
         '#include <cstdint>',
         '',
-        'namespace esphome::custom_card {',
+        'namespace esphome::custom_card_ru {',
         '',
         'struct IconName { const char *name; uint32_t codepoint; };',
         '',
@@ -31,10 +31,10 @@ def main():
         *(f'    {{"{name}", 0x{codepoint:X}}},' for name, codepoint in rows),
         '};',
         '',
-        '}  // namespace esphome::custom_card',
+        '}  // namespace esphome::custom_card_ru',
         '',
     ]
-    (HERE / 'components' / 'custom_card' / 'icons.h').write_text('\n'.join(lines))
+    (HERE / 'components' / 'custom_card_ru' / 'icons.h').write_text('\n'.join(lines))
     print(f'icons.h: {len(rows)} icons')
 
 

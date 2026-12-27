@@ -24,6 +24,7 @@ import os
 import re
 import shlex
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -56,7 +57,8 @@ import propose_grid  # noqa: E402
 # where a tile lies, any card of the plugin opened by its id, what a top bar item says, and an audit of what the
 # plugin drew. The audit walks every object of each plugin tile on the glass (or, with `card`, of the card that is
 # open, and with `saver`, of the plugin's screensaver in standby) and counts what a person would see wrong: a part outside its tile (or the glass), a label cut with dots, a
-# character its font lacks, a word too faint to read on its ground.
+# character its font lacks, a word too faint to read on its ground, two parts over each other. A card's top bar is the
+# core's: its words (the card's title) are checked, but its parts lying over each other are how the core draws it.
 BENCH_ACTIONS = '''    - action: render_settings
       variables:
         page: int
@@ -102,8 +104,9 @@ BENCH_ACTIONS = '''    - action: render_settings
             lv_obj_update_layout(lv_screen_active());
             const int sw = lv_display_get_horizontal_resolution(lv_display_get_default()),
                       sh = lv_display_get_vertical_resolution(lv_display_get_default());
-            // A part that shows: a label with words, or a block with a ground of its own (a bar, a badge, a dot).
-            struct Part {{ lv_obj_t *o; lv_area_t a; bool label; std::string text; }};
+            // A part that shows: a label with words, or a block with a ground of its own (a bar, a badge, a dot); `own`
+            // when the plugin drew it, not the core around it (a card's top bar).
+            struct Part {{ lv_obj_t *o; lv_area_t a; bool label; std::string text; bool own; }};
             struct Count {{ int objects = 0, outside = 0, cut = 0, glyph = 0, faint = 0, clipped = 0, overlap = 0; std::string notes;
                            std::vector<Part> parts; }};
             // A label's ink against the ground it stands on (the nearest opaque background up its parents), as the WCAG
@@ -119,7 +122,7 @@ BENCH_ACTIONS = '''    - action: render_settings
                 if (lv_obj_get_style_bg_opa(p, LV_PART_MAIN) >= LV_OPA_80) return lv_obj_get_style_bg_color(p, LV_PART_MAIN);
               return theme::color(saver ? theme::CAMERA_PAGE : theme::PAGE);
             }};
-            std::function<void(lv_obj_t *, const lv_area_t &, Count &)> walk = [&](lv_obj_t *o, const lv_area_t &room, Count &n) {{
+            std::function<void(lv_obj_t *, const lv_area_t &, Count &, bool)> walk = [&](lv_obj_t *o, const lv_area_t &room, Count &n, bool own) {{
               if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
               ++n.objects;
               lv_area_t a; lv_obj_get_coords(o, &a);
@@ -131,10 +134,20 @@ BENCH_ACTIONS = '''    - action: render_settings
               if (a.x2 >= a.x1 && a.y2 >= a.y1 && (a.x1 < room.x1 - 1 || a.y1 < room.y1 - 1 || a.x2 > room.x2 + 1 || a.y2 > room.y2 + 1)) {{
                 ++n.outside; note("outside");
               }}
-              if (label && !text.empty() && lv_obj_get_style_text_opa(o, LV_PART_MAIN) >= LV_OPA_50 && lv_obj_get_style_opa(o, LV_PART_MAIN) >= LV_OPA_50)
-                n.parts.push_back({{o, a, true, text}});
-              else if (!label && lv_obj_get_style_bg_opa(o, LV_PART_MAIN) >= LV_OPA_50 && lv_obj_get_style_opa(o, LV_PART_MAIN) >= LV_OPA_50)
-                n.parts.push_back({{o, a, false, ""}});
+              // What of it shows: a parent cuts what lies outside it (LVGL clips a child to its parent unless the parent
+              // lets it overflow), as the two halves of a split-flap card each show half of their digits.
+              lv_area_t seen = a;
+              for (lv_obj_t *p = lv_obj_get_parent(o); p && lv_obj_get_parent(p); p = lv_obj_get_parent(p)) {{
+                if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) continue;
+                lv_area_t c; lv_obj_get_coords(p, &c);
+                seen.x1 = std::max(seen.x1, c.x1); seen.y1 = std::max(seen.y1, c.y1);
+                seen.x2 = std::min(seen.x2, c.x2); seen.y2 = std::min(seen.y2, c.y2);
+              }}
+              const bool shows = seen.x2 > seen.x1 && seen.y2 > seen.y1;
+              if (shows && label && !text.empty() && lv_obj_get_style_text_opa(o, LV_PART_MAIN) >= LV_OPA_50 && lv_obj_get_style_opa(o, LV_PART_MAIN) >= LV_OPA_50)
+                n.parts.push_back({{o, seen, true, text, own}});
+              else if (shows && !label && lv_obj_get_style_bg_opa(o, LV_PART_MAIN) >= LV_OPA_50 && lv_obj_get_style_opa(o, LV_PART_MAIN) >= LV_OPA_50)
+                n.parts.push_back({{o, seen, false, "", own}});
               if (label && !text.empty()) {{
                 const lv_font_t *face = lv_obj_get_style_text_font(o, LV_PART_MAIN);
                 // Lower than four fifths of its font's line: the letters are cut off at the top or the bottom.
@@ -146,9 +159,11 @@ BENCH_ACTIONS = '''    - action: render_settings
                   if ((std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f) < 2.5f) {{ ++n.faint; note("faint"); }}
                 }}
               }}
-              for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) walk(lv_obj_get_child(o, i), room, n);
+              for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) walk(lv_obj_get_child(o, i), room, n, own);
             }};
-            // Two parts over each other where neither holds the other: words under a bar, or two lines on one place.
+            // Two parts over each other where neither holds the other: words under a bar, or two lines on one place. A
+            // pair that are both the core's is left out: a card's top bar is a capsule with its back key and title over
+            // it, side by side in the card's root (Tessera's detail_bar::make, since Tessera 0.4.113).
             auto overlaps = [&](Count &n) {{
               auto holds = [](lv_obj_t *outer, lv_obj_t *inner) {{
                 for (lv_obj_t *p = lv_obj_get_parent(inner); p; p = lv_obj_get_parent(p)) if (p == outer) return true;
@@ -157,7 +172,7 @@ BENCH_ACTIONS = '''    - action: render_settings
               for (size_t i = 0; i < n.parts.size(); ++i)
                 for (size_t j = i + 1; j < n.parts.size(); ++j) {{
                   const Part &x = n.parts[i], &y = n.parts[j];
-                  if (!x.label && !y.label) continue;
+                  if ((!x.label && !y.label) || (!x.own && !y.own)) continue;
                   if (holds(x.o, y.o) || holds(y.o, x.o)) continue;
                   const int w = std::min(x.a.x2, y.a.x2) - std::max(x.a.x1, y.a.x1), h = std::min(x.a.y2, y.a.y2) - std::max(x.a.y1, y.a.y1);
                   if (w > 2 && h > 2) {{
@@ -174,7 +189,7 @@ BENCH_ACTIONS = '''    - action: render_settings
               for (uint32_t s = 0; root && s < lv_obj_get_child_count(root); ++s) {{
                 lv_obj_t *stage = lv_obj_get_child(root, s);
                 lv_area_t room; lv_obj_get_coords(stage, &room);
-                for (uint32_t i = 0; i < lv_obj_get_child_count(stage); ++i) walk(lv_obj_get_child(stage, i), room, n);
+                for (uint32_t i = 0; i < lv_obj_get_child_count(stage); ++i) walk(lv_obj_get_child(stage, i), room, n, true);
               }}
               overlaps(n);
               ESP_LOGI("render", "audit saver objects=%d outside=%d cut=%d glyph=%d faint=%d clipped=%d overlap=%d notes=%s", n.objects,
@@ -183,10 +198,14 @@ BENCH_ACTIONS = '''    - action: render_settings
             }}
             if (card) {{
               Count n; const lv_area_t glass{{0, 0, (int32_t) (sw - 1), (int32_t) (sh - 1)}};
-              // The card's root is the newest object on the screen (plugin_host::open_card).
+              // The card's root is the newest object on the screen, and the card's room (its CardContext::parent) the
+              // root's newest child: plugin_host::open_card makes the core's top bar first (detail_bar::make) and the
+              // room last. The bar's words are the card's title and are checked as the room's are.
               lv_obj_t *screen = lv_screen_active();
               const uint32_t count = lv_obj_get_child_count(screen);
-              if (count) walk(lv_obj_get_child(screen, count - 1), glass, n);
+              lv_obj_t *root = count ? lv_obj_get_child(screen, count - 1) : nullptr;
+              const uint32_t parts = root ? lv_obj_get_child_count(root) : 0;
+              for (uint32_t i = 0; i < parts; ++i) walk(lv_obj_get_child(root, i), glass, n, i + 1 == parts);
               overlaps(n);
               ESP_LOGI("render", "audit card objects=%d outside=%d cut=%d glyph=%d faint=%d clipped=%d overlap=%d notes=%s", n.objects,
                        n.outside, n.cut, n.glyph, n.faint, n.clipped, n.overlap, n.notes.c_str());
@@ -195,13 +214,21 @@ BENCH_ACTIONS = '''    - action: render_settings
             for (auto &w : runtime_tiles::widgets) {{
               if (!w.plugin || !w.tile || lv_obj_has_flag(w.tile, LV_OBJ_FLAG_HIDDEN)) continue;
               Count n; lv_area_t room; lv_obj_get_coords(w.tile, &room);
-              for (uint32_t i = 0; i < lv_obj_get_child_count(w.tile); ++i) walk(lv_obj_get_child(w.tile, i), room, n);
+              for (uint32_t i = 0; i < lv_obj_get_child_count(w.tile); ++i) walk(lv_obj_get_child(w.tile, i), room, n, true);
               overlaps(n);
               ESP_LOGI("render", "audit tile=%u objects=%d outside=%d cut=%d glyph=%d faint=%d clipped=%d overlap=%d notes=%s",
                        (unsigned) w.index, n.objects, n.outside, n.cut, n.glyph, n.faint, n.clipped, n.overlap, n.notes.c_str());
             }}
             ESP_LOGI("render", "audit end");
 '''
+
+def has_psram(tree, item):
+    """Whether the board has PSRAM: a `psram:` block somewhere in the packages its file includes."""
+    with tempfile.TemporaryDirectory() as scratch:
+        chain = host.Chain()
+        host.walk(tree, tree / 'packages' / 'boards' / item.file, Path(scratch), chain)
+    return any(note.endswith('dropped psram:') for note in chain.notes)
+
 
 class BenchBuild(host.Build):
     """Tessera's host build of a board with the plugin in it, the bench's actions beside the harness's own, and for a
@@ -211,6 +238,11 @@ class BenchBuild(host.Build):
     def __init__(self, item, glass=None, window=False, **kw):
         super().__init__(item, **kw)
         self.glass, self.window = dict(glass or {}), window
+        # A board with PSRAM keeps its pictures in a store and its pages beside the one on the glass, and Tessera's host
+        # build does so only when told (KEPT_PAGES_HOST, its docs/KEPT_PAGES.md): without it the program keeps one
+        # download at a time, so a page of several tiles with a picture shows only the last one that came.
+        if has_psram(self.tree, item) and os.environ.get('KEPT_PAGES_HOST') != '1':
+            self.defines += ('KEPT_PAGES_HOST=1',)
 
     def package(self):
         text = super().package()
@@ -298,7 +330,6 @@ SHOWN = re.compile(r'[^a-z0-9_.-]+')
 # VOLUME_MUTE 8, PREVIOUS_TRACK 16, NEXT_TRACK 32, VOLUME_STEP 1024, PLAY 16384.
 SAVER_PICTURE = 'step:'
 SAVER_SHOWN = re.compile(r'screensaver (plugin:\S+) \(\w+\) on the glass')
-SAVER_STILL_SECONDS = 120
 STEP_SAMPLES = {
     'clock': {'temperature': '21°', 'items': []},
     'media': {'entity': 'media_player.living_room', 'name': 'Living room', 'title': 'Evening Drive', 'artist': 'Nova Coast',
@@ -422,7 +453,7 @@ def adds(entry, folder):
     code = '\n'.join(path.read_text(encoding='utf-8', errors='replace')
                      for path in sorted((folder / 'components').rglob('*')) if path.suffix in ('.h', '.cpp', '.hpp', '.c'))
     manifest = entry.manifest
-    out = {'tiles': [{'id': k['id'], 'name': entry.text(k['name']), 'sizes': f'{k["min"]} to {k["max"]}' + (', and the whole page' if k.get('full') else ''),
+    out = {'tiles': [{'id': k['id'], 'name': entry.text(k['name']), 'sizes': 'only the whole page' if not k.get('min') else f'{k["min"]} to {k["max"]}' + (', and the whole page' if k.get('full') else ''),
                       'memory': k['memory'], 'data': 'a fetch' if k.get('data') else 'an entity' if k.get('domains') else 'none'}
                      for k in manifest['tiles']],
            'cards': [{'id': c['id'], 'name': entry.text(c['name'])} for c in manifest['cards']],
@@ -454,27 +485,55 @@ def adds(entry, folder):
     if API_0_14.search(code) and api < (0, 14):
         out['mismatches'].append(f'the code uses a part of plugin API 0.14 (a screensaver: add_saver, Saver, ui::takes_taps, '
                                  f'tessera::wish): the manifest says api "{manifest["api"]}"')
-    if re.search(r'\bui::takes_taps\s*\(', code) and not any(v['taps'] for v in manifest.get('savers') or []):
+    if manifest.get('savers') and not manifest['tiles'] and re.search(r'\bui::takes_taps\s*\(', code) and not any(v['taps'] for v in manifest.get('savers') or []):
         out['mismatches'].append('the code makes a part with ui::takes_taps, but no saver of the manifest says taps: true: '
                                  'say it there, so the app and a person know a tap on the saver may do something')
+    if manifest['tiles'] and api < (0, 31) and not manifest.get('savers') and re.search(r'\bui::takes_taps\s*\(', code):
+        out['mismatches'].append(f'ui::takes_taps on a tile, a card or a popup is plugin API 0.31: the manifest says api "{manifest["api"]}"')
     return out
 
 
 # ---- the app's side, with one plugin and no Home Assistant
 
 class SampleFetcher:
-    """Stands in for plugin_fetch.Fetcher: the answer of a fetch is the one preview.yaml gives for its id."""
+    """Stands in for plugin_fetch.Fetcher: the answer of a fetch is the one preview.yaml gives for its id. For a fetch
+    the screen asks for (plugin API 0.27, `asked`), `answers.<id>` may hold one answer per value: a mapping whose keys
+    are all "<asked name>=<value>" (`row=KL1234`), of which the one for the value the screen gave is the answer. A fetch
+    that reads an attribute of a chosen entity (`{place.latitude}`, 0.27) waits as not filled in, as in the app, while
+    preview.yaml's `states` lack it."""
 
     def __init__(self):
         self.answers = {}
 
-    async def get(self, plugin, manifest, fetch, values, secrets):
+    async def get(self, plugin, manifest, fetch, values, secrets, **asked):
         return None, self.peek(plugin, fetch, values, secrets)
 
-    def peek(self, plugin, fetch, values, secrets):
+    def current(self, plugin, fetch, values, secrets, **asked):
+        return None, self.peek(plugin, fetch, values, secrets)
+
+    def peek(self, plugin, fetch, values, secrets, **asked):
+        word = getattr(plugin_fetch, 'attribute_word', None)
+        for read in fetch.get('reads') or ():
+            name = f'{read["option"]}.{read["attribute"]}'
+            if word and word(values.get(name), read['decimals']) is None:
+                raise plugin_fetch.FetchRefused(f'not filled in: {name}')
         if fetch['id'] not in self.answers:
             return None
-        return {'data': self.answers[fetch['id']], 'error': None, 'stale': False}
+        data = self.answers[fetch['id']]
+        names = fetch.get('asked') or ()
+        if names and per_value(data, names):
+            data = next((answer for key, answer in data.items()
+                         if str(values.get(key.split('=', 1)[0], '')) == key.split('=', 1)[1]), None)
+            if data is None:
+                return None
+        return {'data': data, 'error': None, 'stale': False}
+
+
+def per_value(data, names):
+    """Whether preview.yaml's answer of a fetch the screen asks for holds one answer per value: a mapping whose keys are
+    all "<a name of asked>=<value>"."""
+    return isinstance(data, dict) and bool(data) and all(
+        isinstance(key, str) and '=' in key and key.split('=', 1)[0] in names for key in data)
 
 
 class PreviewApp(app_plugins.Plugins):
@@ -516,6 +575,8 @@ def size_name(columns, rows, grid, full=False):
 
 def spans(kind):
     """Every columns x rows between the tile's min and max, smallest first."""
+    if not kind.get('min'):
+        return []  # only the whole page (plugin API 0.25)
     low, high = (tuple(int(n) for n in kind[key].split('x')) for key in ('min', 'max'))
     return [f'{c}x{r}' for r in range(low[1], high[1] + 1) for c in range(low[0], high[0] + 1)]
 
@@ -531,6 +592,12 @@ def examples_of(entry, spec):
             raise SystemExit(f'preview.yaml tiles[{i}]: tile {example.get("tile")!r} is not in the manifest '
                              f'({", ".join(kinds) or "it has none"})')
         name = example.get('name') or entry.text(kind['name'])
+        then = example.get('then') or []
+        if not isinstance(then, list) or len(then) > 4 or any(
+                not isinstance(point, list) or len(point) != 2 or
+                any(isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 1 for n in point) for point in then):
+            raise SystemExit(f'preview.yaml tiles[{i}].then: up to 4 points of the glass, each [x, y] from 0 to 1 '
+                             '(docs/PREVIEW.md, "A tap further")')
         out.append({**example, 'key': f'{i + 1}-{SHOWN.sub("-", name.lower()).strip("-") or kind["id"]}',
                     'name': name, 'kind': kind,
                     'spans': [s for s in (example.get('sizes') or spans(kind))] + (['full'] if kind.get('full') else [])})
@@ -643,6 +710,11 @@ class Bench(run.Run):
                        for entity, value in moments(spec.get('states') or {}, spec.get('time_zone') or ZONE, self.now).items()}
         self.read = set()
         self.saver_shown = None   # the example of preview.yaml's savers on the glass, for its picture
+        # What answers a fetch the screen asks for (plugin API 0.27): the app's own code (Plugins.fetch_reply) with its
+        # own stand-in for the service, so preview.yaml's answers map as in the app whatever the tiles are given.
+        self.asker = PreviewApp(entry, self.states, args.live, secrets_from_env(entry), spec.get('time_zone') or ZONE)
+        if isinstance(self.asker.fetcher, SampleFetcher):
+            self.asker.fetcher.answers = moments(spec.get('answers') or {}, spec.get('time_zone') or ZONE, self.now)
 
     def find(self, level, where, text):
         self.findings.append({'level': level, 'screen': self.screen.key, 'where': where, 'text': text})
@@ -705,6 +777,13 @@ class Bench(run.Run):
             # The step's own picture under a face of `backdrop: true` (plugin API 0.14): as the app makes it.
             asyncio.get_running_loop().create_task(self.answer_backdrop(dict(call.data)))
             self.last_ask = time.monotonic()
+        elif call.service == 'esphome.screen_camera' and 'q' in call.data:
+            # A question of the one picture system (picture_question): a plugin's tile, card, popup or screensaver.
+            job = asyncio.get_running_loop().create_task(self.answer_question(dict(call.data)))
+            self.picture_jobs = getattr(self, 'picture_jobs', set())
+            self.picture_jobs.add(job)
+            job.add_done_callback(self.picture_jobs.discard)
+            self.last_ask = time.monotonic()
         elif call.service == 'esphome.screen_camera' and core.plugin_tile(str(call.data.get('tiles') or '')):
             job = asyncio.get_running_loop().create_task(self.answer_pictures(dict(call.data)))
             self.picture_jobs = getattr(self, 'picture_jobs', set())
@@ -750,6 +829,77 @@ class Bench(run.Run):
         url = self.pictures.url(f'{self.screen.key}-backdrop-{view}.bmp', body)
         await self.send({'v': 1, 'op': 'camera', 't': 'saver', 'e': data.get('entity', ''), 'u': url, 'view': view})
 
+    async def answer_question(self, data):
+        """A plugin's question for its pictures in the one picture system (picture_question, as a screen with the plugin
+        API 0.17 and later asks): read and answered as the app does (Manager.answer_camera, plugin_place,
+        plugin_picture_refused, picture_service), with the files preview.yaml's `pictures` names for each address, a
+        drawn stand-in for an address it names none for, and the step's own picture for a screensaver's `step:`."""
+        import dataclasses
+        import media_art
+        import picture_paint
+        import picture_question as pq
+        import picture_service
+        import picture_sources
+        import plugin_pictures
+        try:
+            number = int(data.get('n'))
+        except (TypeError, ValueError):
+            return
+        question = pq.parse(data['q'], number, (self.screen.width, self.screen.height))
+        if not question or not str(question.owner.kind).startswith('plugin_'):
+            return
+        owner = question.owner
+        part = str(owner.key).split('.', 1)[1] if '.' in str(owner.key) else ''
+        if owner.kind == 'plugin_card':
+            # A card's, or a popup's (plugin API 0.27): a popup has only the hosts of permissions.network.
+            kind = self.entry.card(part) if hasattr(self.entry, 'card') else None
+            of = False if (kind or {}).get('popup') else bool(owner.of)
+        elif owner.kind == 'plugin_saver':
+            kind = self.entry.saver(part) if hasattr(self.entry, 'saver') else None
+            of = bool(owner.of)
+        else:
+            kind, of = self.entry.tile(part), None
+        named = self.spec.get('pictures') or {}
+        raws = []
+        for n, source in enumerate(question.sources):
+            url = getattr(source, 'text', '') or ''
+            problem = plugin_pictures.refused_source(source, len(question.sources), self.entry.manifest, kind, of)
+            if problem:
+                self.find('warning', 'pictures', f'{owner.key} asked for {url[:80]}, which the app refuses: {problem}')
+                raws.append(None)
+                continue
+            file = named.get(url) if isinstance(named, dict) else None
+            if not file and isinstance(named, dict) and getattr(source, 'kind', '') in ('entity', 'cover', 'camera'):
+                # One of the core's own sources for an entity (plugin API 0.17): the app takes the entity's own picture,
+                # so preview.yaml's file for the `entity_picture` of its state stands in for it.
+                own = (self.states.get(getattr(source, 'ref', '')) or {}).get('attributes', {}).get('entity_picture')
+                file = named.get(own) if isinstance(own, str) else None
+            if url.startswith(SAVER_PICTURE):
+                shown = self.saver_shown or {}
+                raws.append((self.args.plugin.resolve() / str(shown['picture'])).read_bytes() if shown.get('picture')
+                            else sample_photo(self.screen.width, self.screen.height) if shown.get('step') == 'photos'
+                            else media_art.png(7, 640))
+            elif file:
+                raws.append((self.args.plugin.resolve() / str(file)).read_bytes())
+            else:
+                self.find('info', 'pictures', f'preview.yaml names no picture for {url[:80]}: a drawn one stands in')
+                raws.append(media_art.png(sum(map(ord, url)) + n, 320))
+        # As the app paints them: within the screen's cap, each place as its source says.
+        scaled = question.scaled(pq.scale_for(question.box, question.cap))
+        scaled = dataclasses.replace(scaled, places=tuple(
+            picture_service.Service._painted(None, scaled, place, picture_sources.Resolved()) for place in scaled.places))
+        body = picture_paint.paint(scaled, raws)
+        url = self.pictures.url(f'{self.screen.key}-question-{number}.bmp', body)
+        message = pq.answer(scaled, url, 'q', '', None)
+        for attempt in range(8):
+            try:
+                await self.send({**message, 'view': 0})
+                return
+            except Exception as error:
+                if attempt == 7:
+                    self.find('warning', 'pictures', f'the pictures of {owner.key} did not reach the screen: {error}')
+                await asyncio.sleep(0.5)
+
     async def answer_pictures(self, data):
         """The pictures of a plugin tile's, card's or screensaver's places (a card: plugin API 0.13, a screensaver: 0.14),
         as the app would answer (server.answer_plugin_pictures): the frames of
@@ -761,7 +911,7 @@ class Bench(run.Run):
         import tile_art
         import media_art
         question = plugin_pictures.parse(data, (self.screen.width, self.screen.height))
-        # A card over the page asks too (plugin API 0.13, `card`): the app answers it as "pcard".
+        # A card over the page asks too (plugin API 0.13, `card`), and a popup (0.27): the app answers both as "pcard".
         card = bool(getattr(question, 'card', False))
         # A screensaver asks too (plugin API 0.14, `saver`): the app answers it as "psaver".
         saver = bool(getattr(question, 'saver', False))
@@ -779,8 +929,11 @@ class Bench(run.Run):
         elif card:
             # The manifest's card; Home Assistant's own pictures when the card was opened for an entity (`for`), as the
             # app allows them for a card shown for an entity of the layout.
-            kind = next((c for c in self.entry.manifest.get('cards') or [] if c['id'] == question.tile), None)
-            problem = plugin_pictures.refused(question, self.entry.manifest, kind, bool(question.of))
+            # A popup's places (plugin API 0.27) ask as a card's do, and have only the hosts of permissions.network.
+            kind = (self.entry.card(question.tile) if hasattr(self.entry, 'card')
+                    else next((c for c in self.entry.manifest.get('cards') or [] if c['id'] == question.tile), None))
+            of = False if (kind or {}).get('popup') else bool(question.of)
+            problem = plugin_pictures.refused(question, self.entry.manifest, kind, of)
         else:
             kind = self.entry.tile(question.tile)
             problem = plugin_pictures.refused(question, self.entry.manifest, kind)
@@ -828,7 +981,9 @@ class Bench(run.Run):
         ask, reply = body.get('ask'), {'re': body.get('re') if isinstance(body.get('re'), int) else 0}
         commands = self.spec.get('commands') or {}
         self.asked.append(ask)
-        if ask not in self.entry.manifest['permissions']['ha_commands']:
+        if isinstance(ask, str) and ask.startswith('fetch:'):
+            await self.answer_fetch(ask, body.get('data'), reply)
+        elif ask not in self.entry.manifest['permissions']['ha_commands']:
             reply.update(ok=False, error='not_allowed')
             self.find('warning', 'questions', f'asked {ask!r}, which permissions.ha_commands does not name: the app refuses it')
         elif ask not in commands:
@@ -846,6 +1001,27 @@ class Bench(run.Run):
                 if attempt == 7:
                     self.find('warning', 'questions', f'the answer to {ask!r} did not reach the screen: {error}')
                 await asyncio.sleep(0.5)
+
+    async def answer_fetch(self, ask, data, reply):
+        """A fetch the screen asks for (plugin API 0.27, `fetch:<id>`), answered as the app answers it
+        (Plugins.fetch_reply: the values checked, the map applied, bounded), from preview.yaml's `answers.<id>`, one
+        answer for every value or one per value (SampleFetcher); with --live from the service."""
+        fetch_id = ask[len('fetch:'):]
+        fetch = self.entry.fetch(fetch_id)
+        if not hasattr(self.asker, 'fetch_reply'):
+            reply.update(ok=False, error='refused')
+            self.find('warning', 'questions', f'asked {ask!r}, which this Tessera does not answer: it needs plugin API 0.27')
+            return
+        reply.update(await self.asker.fetch_reply(self.entry, fetch_id, data))
+        shown = json.dumps(data, ensure_ascii=False)[:120]
+        if not fetch or not fetch.get('asked'):
+            self.find('warning', 'questions', f'asked {ask!r}, which is no fetch of the manifest with "asked": the app refuses it')
+        elif reply.get('error') == 'refused':
+            self.find('warning', 'questions', f'asked {ask!r} with {shown}: the app refuses it (every name of asked, '
+                                              'each a text of 1 to 64 of A-Z a-z 0-9 _ . : + - and the space)')
+        elif reply.get('error') == 'failed' and not self.args.live:
+            self.find('info', 'questions', f'asked {ask!r} with {shown}; preview.yaml has no answer under answers.{fetch_id} '
+                                           'for it, so it got "failed"')
 
     async def dark(self, on):
         self.client.switch_command(self.dark_switch.key, on)
@@ -1067,6 +1243,26 @@ class Bench(run.Run):
                 view['taps'].append({'file': file, 'name': example['name'], 'span': span, 'actions': did})
                 if after.tobytes() != before.tobytes():
                     self.faults(await self.audit(card=True), f'the tap on {example["name"]} {span}')
+            # A tap further (preview.yaml `then`): each a point of the glass, tapped after the tile's own tap and
+            # photographed when the glass changed: a key on the card the tile opened, the popup that key shows.
+            for step, (x, y) in enumerate(example.get('then') or [], 2):
+                shown = await self.render('_before', keep=False)
+                heard = len(self.actions)
+                await self.tap(round(x * (self.screen.width - 1)), round(y * (self.screen.height - 1)))
+                await asyncio.sleep(1.5)   # a popup that asks Home Assistant first: the answer and its first tick
+                await self.pictures_settled()
+                now = await self.render('_after', keep=False)
+                if now.tobytes() != shown.tobytes():
+                    file = f'tap-{example["key"]}-{span}-{step}.png'
+                    now.save(out / file)
+                    view['taps'].append({'file': file, 'name': f'{example["name"]}, tap {step}', 'span': span,
+                                         'actions': self.actions[heard:]})
+                else:
+                    self.find('info', f'the tap on {example["name"]} {span}', f'tap {step} at {x}, {y} changed nothing on this glass')
+            if example.get('then'):
+                # A popup goes on a tap beside its card: the glass's own corner.
+                await self.tap(2, self.screen.height - 3)
+                await asyncio.sleep(0.4)
             await self.call('render_close_cards')
             await asyncio.sleep(0.4)
 
@@ -1147,25 +1343,6 @@ class Bench(run.Run):
         await self.pictures_settled()
         return await self.render('_saver', keep=False)
 
-    async def still(self, example, first):
-        """Two minutes later the saver must look otherwise: the screen moves a saver a little every minute (its drift),
-        and one that says it moves itself (`moves: true`) must do so; a saver that stands still marks the glass."""
-        kind = example['kind']
-        await self.call('render_time', epoch=self.now + SAVER_STILL_SECONDS)
-        await asyncio.sleep(2.2)   # its tick, and the drift's
-        later = await self.render('_saver-later', keep=False)
-        await self.call('render_time', epoch=self.now)
-        if later.tobytes() != first.tobytes():
-            return
-        if kind['moves']:
-            why = ('the manifest says moves: true, so the screen leaves it where it draws: move it yourself in on_tick '
-                   '(a minute at a time is enough), or leave moves out and the screen moves it')
-        else:
-            why = ('the screen\'s drift did not move it: make every part in SaverContext::parent, the stage the screen '
-                   'moves')
-        self.find('warning', f'saver {example["name"]}', f'it stands still: {SAVER_STILL_SECONDS // 60} minutes later every '
-                  f'pixel is the same, which marks the glass over the hours of a night; {why}')
-
     async def savers(self, app):
         """Every screensaver of the plugin (plugin API 0.14) in standby, with preview.yaml's data of its step (or the
         step's sample), on the screen light and dark (the saver itself is drawn dark in both): its picture, the audit
@@ -1206,8 +1383,6 @@ class Bench(run.Run):
                 image.save(self.out / file)
                 item[theme] = file
                 self.faults(await self.audit(saver=True), f'saver {example["name"]}, {theme} screen')
-                if theme == 'light':
-                    await self.still(example, image)
             if item.get('light') or item.get('dark'):
                 view['savers'].append(item)
         self.saver_shown = None

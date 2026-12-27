@@ -2,11 +2,11 @@
 # micro_wake_word), then hands what it hears to Home Assistant's Assist pipeline (ESPHome's voice_assistant) and plays
 # the answer on its media player. Speech to text, the conversation agent and text to speech are whatever Home
 # Assistant is set up with: its own, Whisper and Piper, OpenAI, Claude. It plays a sound when it starts to listen and a
-# sound while Assist thinks (components/voice_assist/sounds). It needs a microphone, a speaker and a media player, which
+# sound while Assist thinks (components/voice_assist/sounds). Timers set by voice ring on the screen until stopped. It needs a microphone, a speaker and a media player, which
 # a board brings (features/audio.yaml) or a plugin.
 id: voice_assist_ru
-version: 0.4.1
-api: "0.19"
+version: 0.6.0
+api: "0.26"
 icon: robot
 maintainer: MaxGramser
 license: MIT
@@ -17,14 +17,14 @@ requires:
   psram: true
   features: [microphone, speaker, media_player]
 boards: any
-flash_kb: 420
+flash_kb: 570
 
 tiles:
   - id: assist
     name: tile_name
     icon: robot
     sizes: { min: 1x1, max: 4x2 }
-    memory: 900
+    memory: 2600
     example: tile_example
 
 bar_items:

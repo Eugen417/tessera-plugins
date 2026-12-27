@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.3.0
+- New option "Tint when off too": fill the whole tile with the off colour as well as the on colour.
+  Off by default; existing tiles keep their behaviour. Unknown or unavailable states are not tinted.
+
+## 1.2.3
+- "Tint the tile" fills the whole tile, edge to edge: the tint stopped at the card's padding and left an
+  uncoloured band around it. It now takes one of the screen's card colours (red, orange, yellow, green, blue, purple;
+  the accent takes blue), and the icon and the words take the ink on it, so they stay readable. Plugin API 0.26.
+
+## 1.2.2
+- For a value or text, "Word when on" is now the name above it, such as "Diesel", and the value stays as it is. The
+  `{state}` template of 1.2.0 is gone.
+
+## 1.2.1
+- A tile with neither the name nor the state shows its icon without empty labels lying outside it.
+- The first release with everything of 1.2.0: the kind "Text or value", the "Icon" choice and "Show the state".
+
+## 1.2.0
+- New kind "Text or value": the state as it is, such as a fuel price or a text, without on and off.
+- A value or text takes the tile's "Colour when on" (grey on Auto, as before), and its "Word when on" as a template:
+  `{state}` stands for the value, "Diesel {state}".
+- New option "Icon": one of 43 icons, or Auto, which takes the entity's own icon from Home Assistant when it is one of
+  them, else the kind's.
+- New toggle "Show the state": off, with "Show the name" off too, the tile shows only its icon.
+
+## 1.1.0
+- New tile option "Text size": Normal, Large or Extra large. The name and the state take the screen's larger fonts, and
+  the name a darker colour, for large screens such as a 10-inch panel. A long name or state still steps down to fit.
+
 ## 1.0.2
 - New kinds: temperature and humidity, with a thermometer and a drop; Auto finds them by the device class.
 - The picture on the Plugins page shows a door, windows, a light, a washer, a garage, a lock, motion, a temperature

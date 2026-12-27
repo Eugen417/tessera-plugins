@@ -40,8 +40,8 @@
   "custom_card": {
    "likes": 44,
    "rating": 4.6,
-   "ratings": 169,
-   "homes": 127
+   "ratings": 171,
+   "homes": 128
   },
   "energy_flow": {
    "likes": 27,
@@ -74,10 +74,10 @@
    "homes": 1
   },
   "ora": {
-   "likes": 27,
+   "likes": 28,
    "rating": 4.8,
-   "ratings": 101,
-   "homes": 110
+   "ratings": 102,
+   "homes": 111
   },
   "pentair_pool": {
    "likes": 1,
@@ -112,14 +112,14 @@
   "pv_overview": {
    "likes": 7,
    "rating": 4.8,
-   "ratings": 8,
+   "ratings": 9,
    "homes": 28
   },
   "radio": {
    "likes": 6,
    "rating": 4.7,
-   "ratings": 13,
-   "homes": 27
+   "ratings": 15,
+   "homes": 29
   },
   "scmt": {
    "likes": 3,
@@ -131,7 +131,7 @@
    "likes": 41,
    "rating": 4.7,
    "ratings": 183,
-   "homes": 140
+   "homes": 139
   },
   "select_buttons": {
    "likes": 6,
@@ -155,12 +155,12 @@
    "likes": 22,
    "rating": 4.6,
    "ratings": 72,
-   "homes": 80
+   "homes": 79
   },
   "timers": {
    "likes": 17,
    "rating": 4.7,
-   "ratings": 64,
+   "ratings": 65,
    "homes": 67
   },
   "toothbrush": {

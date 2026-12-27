@@ -16,7 +16,7 @@ plugin is done.
    carries out the plugin's `fetch` (JSON from a web service) with its own code.
 4. A tile of a plugin is `plugin:<plugin id>.<tile id>` in a screen's layout. The core gives it a card's drawing area
    while its page is on the glass, hands it the data the app sent (`on_state`), and ticks it once a second (`on_tick`).
-5. The plugin API is 0.24, since the release Tessera 0.4.91 (firmware 0.58.0). A manifest names the lowest minor whose
+5. The plugin API is 0.35 on Tessera's dev branch; the release has 0.32. A manifest names the lowest minor whose
    parts it uses: `api: "0.8"`, `"0.9"` for `Font::DIGITS`, `ui::covers`, `Tone::GOOD`, `ui::set_fill` and
    `ui::tone_color`, `"0.10"` for pictures on a tile, `ui::text` and `tap_point()`, `"0.11"` for `on_press` and
    `on_step`, `"0.12"` for options that keep lists (`multiple`, `search`), a fetch with `each` or `{name|,}`,
@@ -27,7 +27,17 @@ plugin is done.
    `tessera::capturing` for a plugin that uses the screen's own camera), `"0.18"` for a popup (`show_popup`, `Popup`,
    `ui::animate`), `"0.19"` for `tessera::camera_turn`, `"0.20"` for `Capture::SENSING` (the camera only sensing,
    the dot a ring), `"0.21"` for `tessera::squeeze` (a busy screen's governor), and `"0.22"` for `tessera::own_frame` (the screen's own
-   camera on a tile of its own), `"0.23"` for `Capture::SOUND` (someone hears the microphone: the live tiles slow). A plugin builds on a core with the
+   camera on a tile of its own), `"0.23"` for `Capture::SOUND` (someone hears the microphone: the live tiles slow), and `"0.26"` for a card's own
+   colour (`ui::set_card_color`), entity options that say which entities they are for (`device_class`, `matches`), a
+   tile one device fills (`from_device`), options in a `group`, numbers that may stay empty (`optional`,
+   `placeholder_from`) and up to 24 options, and `"0.27"` for pictures in a popup (the manifest's `popups`),
+   `ui::rotate`, the instrument roles that stay dark (`theme::INSTRUMENT...`), a fetch that uses an entity's
+   attribute (`{place.latitude:2}`) and a fetch the screen asks for (`asked`, `fetch:<id>`), and `"0.28"` for a card that is an
+   instrument's face (`CardColor::INSTRUMENT`) and a picture's address whole in a fetch (`as: url`), and `"0.29"` for the
+   clocks' digits (`Font::DIGITS_LARGE`, `DIGITS_PAGE`) and a sound louder than the screen (`audio::raise_volume`), and `"0.30"` for a line
+   that rolls (`ui::marquee`), and `"0.31"` for `tessera::wish` on a tile, a card or a popup, its fields besides
+   `PLAYING`, `MUTED` and `ON_OFF`, and `Popup::on_state`, and `"0.33"` for the SD card (`tessera::sd`, the address
+   `sd:/...`), and `"0.34"` for a photo that dissolves into the next (`ui::dissolve`). A plugin builds on a core with the
    same major and at least its minor, unless a minor after its own is listed as a break: while the major is 0 a name may
    change its meaning, and the core lists those minors (only 0.4 so far); a form a minor takes away fails in the
    compiler at its call instead. So a plugin of 0.7 builds on a core of 0.24, one of 0.3
@@ -43,6 +53,9 @@ plugin is done.
 | Data from a web service | A `fetch` the app carries out, mapped to fields | docs/FETCH.md |
 | Data Home Assistant already has (a sensor, a calendar, prices in attributes) | A tile of an entity: `domains`, `attributes`, `fields`, `has_attributes` | docs/MANIFEST.md, "Tiles" |
 | Pictures on a tile (posters, a photo, a logo) | `ui::picture` and `ui::set_picture` with the tile's `pictures` in the manifest; the app fetches them from a host of `permissions.network` or from Home Assistant | docs/FIRMWARE_API.md, "Pictures on a tile" |
+| Photos or files on the SD card in the screen | `tessera::sd` (0.33) with `requires.features: [sd_card]`, and `sd:/...` for `ui::set_picture` | docs/FIRMWARE_API.md, "The SD card" |
+| A key that changes a value of an entity and shows it at once (on and off, play, a setpoint, an option, a volume) | `tessera::wish` (0.31 on tiles, cards and popups), painted from `on_state` | docs/FIRMWARE_API.md, "Values a finger changes" |
+| A title, a song, a name that may be longer than its line | `ui::marquee(label)` (0.30) on a label with a width: the text rolls by as on Tessera's own tiles; no animation of your own | docs/FIRMWARE_API.md, "A line that rolls" |
 | The answer of a Home Assistant action (`calendar.get_events`, `nordpool.get_prices_for_date`) | `permissions.ha_commands`, `tessera::send`, and `answers` to map it | docs/MANIFEST.md, "Answers"; docs/FIRMWARE_API.md |
 | To do something in Home Assistant | `tessera::action`, named in `permissions.home_assistant_actions` | docs/FIRMWARE_API.md |
 | A setting a person changes | An ESPHome entity in `plugin.yaml`, named in `settings` | docs/MANIFEST.md, "Settings a person changes" |
@@ -72,7 +85,11 @@ a tap action, a top bar item, settings), [`plugins/voice_assist/`](plugins/voice
 its own, ESPHome components of its own, a top bar item in colour, a popup with parts that move) and [`plugins/screen_camera/`](plugins/screen_camera)
 (a board's hardware through a feature only a board brings, and a driver beside the plugin's own component) and
 [`plugins/picture_frame/`](plugins/picture_frame) (pictures on a tile: an entity's own picture or an address, cover or
-contain, with the name over it). Screensavers: [`plugins/flip_clock/`](plugins/flip_clock) (a face of the clock, no
+contain, with the name over it) and [`plugins/air_quality/`](plugins/air_quality) (a tile of several sensors a person
+chooses or one device fills, a card in the colour of what it says, one face for every size from a single cell to the
+whole page, limits in a group, a card and a popup opened from it, and a day of history asked from Home Assistant) and [`plugins/plane_radar/`](plugins/plane_radar) (a fetch of the place
+of an entity, fetches the screen asks for, an instrument's dark face with parts turned along a course, and a popup with
+a photo). Screensavers: [`plugins/flip_clock/`](plugins/flip_clock) (a face of the clock, no
 pictures, every board), [`plugins/vinyl_deck/`](plugins/vinyl_deck) (a face of the music: the cover, keys that take taps,
 `wish()`) and [`plugins/photo_clock/`](plugins/photo_clock) (a face of the photos, the photo over the whole glass).
 
@@ -104,6 +121,15 @@ pictures, every board), [`plugins/vinyl_deck/`](plugins/vinyl_deck) (a face of t
   a destructor only frees your own memory.
 - **Paint, do not rebuild.** `on_state` and `on_tick` set texts and positions with `ui::set_text`, `ui::set_font`,
   `ui::set_color`, which change a property only when it differs.
+- **A text too long for its line rolls with `ui::marquee`** (0.30): `ui::label`, `lv_obj_set_width`, `ui::marquee` once
+  in `create()` or `open()`, then only `ui::set_text`. Never `lv_label_set_long_mode(..., LV_LABEL_LONG_SCROLL...)` or an
+  animation of your own: those miss the reading pause, the soft ends and the still glass of e-paper. One or two on a
+  tile, none on a screensaver.
+- **A value of an entity a finger changes goes through `tessera::wish()`** (0.31 on a tile, a card and a popup): call it in
+  `on_tap`, name the attribute under the tile's `attributes` and the action under `home_assistant_actions`, and paint from
+  `on_state` alone; a key that takes fast taps (- and +) says so with `tap_repeats()`. Make each key on a tile, a card or
+  a popup with `ui::takes_taps(block)` (0.31): it lights when pressed, and the tile around it does not. Never set a member or a label to the new value in `on_tap`, and never `tessera::action` for a field
+  that `Wish` has. Wait for Home Assistant (`tessera::action`) for a lock, an alarm, a next track, a scene, a button.
 - **Name what the plugin may do** in `permissions`: every host a fetch reaches in `network`, every Home Assistant entity
   the screen reads in `read_entities`, every action it calls in `home_assistant_actions`. A plugin with `network` has
   the attribute `cloud` and a `privacy` link.
@@ -118,8 +144,6 @@ pictures, every board), [`plugins/vinyl_deck/`](plugins/vinyl_deck) (a face of t
     `tessera::action`. Name every action, the wish's too, in `permissions.home_assistant_actions`.
   - **No timers, tasks or animations of its own**: `on_tick`, once a second, is its clock.
   - **The dark look** is the saver's whatever the screen's: draw with theme roles, never a light ground over the glass.
-  - **`moves: true` only when the saver really moves itself** every minute; otherwise the screen moves it. The bench
-    warns when a saver looks the same two minutes later.
   - **A face draws only from its step's contract**, a step of its own from its fetch and entity, through the app; read
     every option with its default (`c.options["seconds"] | true`).
 - **A popup** (0.18) keeps its own rules:
@@ -127,10 +151,28 @@ pictures, every board), [`plugins/vinyl_deck/`](plugins/vinyl_deck) (a face of t
     instead of leaving a gap; show the first or the last lines of a long text yourself, it never scrolls.
   - **The close key is the core's**, in the room's top right corner: keep your first row `context.corner` from the
     right, and give an icon or disc at the top left `context.key` as its size, so the two stand on one line.
-  - **Motion only here**, with `ui::animate` and `ui::still`, never a timer or `lv_anim` of your own; keep moving parts
+  - **Motion only here** (besides `ui::marquee`), with `ui::animate` and `ui::still`, never a timer or `lv_anim` of your own; keep moving parts
     small and still them when their moment is over.
   - **It lights the screen**: show one because a person did something, or behind a setting of the plugin's own, on by
     default only when a person asked for what it shows (the voice assistant's Show popup).
+- **A tile on real glass** keeps what only showed when someone used one at home:
+  - **One tap, one thing.** Every tap on a tile goes to `on_tap`, and a tile usually opens its card there. When the tile
+    draws parts a person will take for keys (a row, a marker, an item, a photo), read `tessera::tap_point()`, open what
+    is under the finger, and open the card only for a tap anywhere else. A tap never opens two things.
+  - **The data and the chosen entities share one message** of about 2.6 KB: map only the fields you draw, and keep a
+    fetch's `limit` to what the largest tile shows. The app gives an entity a person chose (a place, a sensor) up to half
+    of it, and drops a list's last items first.
+  - **`preview.yaml` holds real, successful answers.** Read them before you commit: a recorded error (a refused
+    User-Agent, a missing key, a rate limit) means the service refuses the app too, and the bench then shows a
+    stand-in. Run the bench once with `--live`.
+  - **Bench the shapes people use**: the smallest and the largest size, and the whole page (`sizes: [full]` in
+    `preview.yaml`) when the tile takes it, with an answer as long as the fetch's `limit`.
+  - **Keep your own coordinates.** LVGL reads a position as 0 until it lays out: a part you move later is moved from
+    the number you gave it, kept in a member, never from `lv_obj_get_y`.
+  - **A choice by a threshold keeps a margin** (the nearest within 3 km, kept to 3.5 once shown), or it flips every
+    tick when a value sits at the edge.
+  - **Only the screen's characters.** The fonts hold letters, digits, common signs and Tessera's icons; an arrow or
+    another symbol shows as a square. Say it in words of the screen's language.
 - **Memory inside the chip is scarce** (since API 0.10): keep texts and lists a tile holds as `tessera::Text` and
   `tessera::List`, which take PSRAM; a `std::string` member stays in the memory Wi-Fi needs (docs/FIRMWARE_API.md,
   "Memory").

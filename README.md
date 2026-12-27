@@ -21,21 +21,34 @@ This repository holds:
 
 ## The plugins
 
+> На русском языке: **[README.ru.md](README.ru.md)**
+
 | Plugin | What it does | Boards |
 |---|---|---|
-| [Public transport (NL)](plugins/ov_departures) | The next bus, tram, metro or ferry from your stop, live from OVapi, counted down on the screen. | All |
-| [Waste collection](plugins/waste_collection) | When the next bin goes out, from a calendar in Home Assistant, on a tile, a card and in the top bar. | All |
-| [Voice assistant](plugins/voice_assist) | Home Assistant's Assist on the screen: a wake word on the screen itself, the answer on its speaker, sounds while it listens and thinks. | With a microphone and a speaker |
-| [Screen camera](plugins/screen_camera) | The screen's own camera as a camera in Home Assistant, with a camera in the top bar while it is watched. | With a camera |
-| [Tap sound](plugins/tap_sound) | A short, soft tick on the screen's speaker for every tap. | With a speaker |
-| [Cinema](plugins/cinema) | The films in your country's cinemas, or coming soon, as a cover flow of posters with their rating. | All |
-| [New music](plugins/new_music) | The newest albums and singles of the artists you pick, as a cover flow you can play from. | All |
-| [Picture frame](plugins/picture_frame) | A picture on a tile: a person's photo, an image entity, what plays, or any picture at an address. | All |
-| [Guition relays](plugins/guition_relays) | The relays of the Guition 4-inch wallbox base as switches in Home Assistant and on the screen. | Guition 4-inch |
-| [Bluetooth proxy](plugins/bt_proxy) | Home Assistant reaches Bluetooth devices near the screen; shares the radio with Wi-Fi. | With Bluetooth (the ESP32-P4 boards) |
-| [Flip clock](plugins/flip_clock) | A screensaver clock of two flip cards, with the date and the outside temperature under them. | All |
-| [Vinyl deck](plugins/vinyl_deck) | The music that plays as a record in its sleeve on the screensaver, with keys for play and the volume. | With pictures |
-| [Photo clock](plugins/photo_clock) | Your photos over the whole screensaver, with the time and the date small in a corner. | With pictures |
+| [Air quality RU](plugins/air_quality_ru) | One verdict for the air of a room, from the sensors you choose, judged for the kind of room it is, with a first step and 24h history. | All |
+| [AV wall panel controls RU](plugins/av_wall_panel_controls_ru) | Media keys for a wall panel: transport, D-pad, volume or channels, a number pad and a grid of inputs. | All |
+| [Bluetooth proxy RU](plugins/bt_proxy_ru) | Home Assistant reaches Bluetooth devices near the screen; shares the radio with Wi-Fi. | With Bluetooth (the ESP32-P4 boards) |
+| [Custom card RU](plugins/custom_card_ru) | Your sensors' values, rings, bars, tables and words on one customizable card. | All |
+| [Energy flow RU](plugins/energy_flow_ru) | Solar, house, battery and grid power flows with daily totals and forecast. | All |
+| [Flip clock RU](plugins/flip_clock_ru) | A screensaver clock on flip cards, as large as your screen, with the date and the outside temperature. | All |
+| [Guition relays RU](plugins/guition_relays_ru) | The relays of the Guition 4-inch wallbox base as switches in Home Assistant and on the screen. | Guition 4-inch |
+| [New music RU](plugins/new_music_ru) | The newest albums and singles of the artists you pick, as a cover flow you can play from. | All |
+| [Photo clock RU](plugins/photo_clock_ru) | Your photos over the whole screensaver, with the time and the date small in a corner. | With pictures |
+| [Photo slideshow RU](plugins/photo_slideshow_ru) | Your own photos large on the screen and screensaver, tap for the next. | With pictures |
+| [Picture frame RU](plugins/picture_frame_ru) | A picture on a tile: a person's photo, a live camera, an image entity, what plays, or any picture at an address. | All |
+| [Plane radar RU](plugins/plane_radar_ru) | The aircraft in the sky around your home right now, on a radar, with the nearest one's photo and route. | All |
+| [Samsung washer RU](plugins/samsung_washer_ru) | What your Samsung washing machine is doing and how long it still takes (SmartThings or LocalThings). | All |
+| [Screen camera](plugins/screen_camera) | The screen's own camera in Home Assistant, as live video with sound or as pictures, plus light level and motion. | With a camera |
+| [SD photos RU](plugins/sd_photos_ru) | A photo frame that needs no network: the photos on the SD card in the screen, on a tile or as the screensaver. | With SD card |
+| [Status tile RU](plugins/status_tile_ru) | Any entity as a state: a window, door, light or lock, with its own icon and colours. | All |
+| [Tap sound RU](plugins/tap_sound_ru) | A short, soft tick on the screen's speaker for every tap. | With a speaker |
+| [Thermo dial RU](plugins/thermo_dial_ru) | A dial you drag to set a thermostat, with a 24-hour temperature and heating chart. | All |
+| [Timers RU](plugins/timers_ru) | A kitchen timer (+10s, +1m, +10m, +1h) and a stopwatch with laps. | All |
+| [Vinyl deck RU](plugins/vinyl_deck_ru) | The music that plays as a record in its sleeve on the screensaver, with keys for play and the volume. | With pictures |
+| [Voice assistant RU](plugins/voice_assist_ru) | Home Assistant's Assist on the screen: a wake word on the screen itself, voice timers, and the answer on its speaker. | With a microphone and a speaker |
+| [Weather informer](plugins/weather_informer) | Weather dashboard tile from Home Assistant temperature, humidity, wind and pressure sensors. | All |
+| [Wi-Fi QR RU](plugins/wifi_qr_ru) | Lets guests scan a QR code to join your Wi-Fi network. | All |
+| [World clock RU](plugins/world_clock_ru) | The time in three places of the world, as clock faces or in digits. | All |
 
 ## Using a plugin
 
@@ -54,7 +67,7 @@ stays on the commit it was built with: a newer version shows as an update on the
 builds it.
 
 Plugins are new and only in the dev version of the app for now (the app added with `#dev` at the end of the repository
-URL, or a local copy). The plugin API is 0.24 (an older one in the release until the next), and a plugin names the version it was written for. While the API is 0.x
+URL, or a local copy). The plugin API is 0.35 (an older one in the release until the next), and a plugin names the version it was written for. While the API is 0.x
 a minor may still change a name: the core lists the minors that did (only 0.4 so far), a plugin written before one no
 longer builds and says so, and Tessera's own plugins move with it ([docs/FIRMWARE_API.md](docs/FIRMWARE_API.md),
 "Versions").

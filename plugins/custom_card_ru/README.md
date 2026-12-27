@@ -1,7 +1,7 @@
 # Custom card
 
-A tile you put together yourself: values, rings, bars, lines of words and tables that a template sensor in Home
-Assistant describes, drawn by the screen in its own fonts and colours. A room's climate on one tile, a list of rooms,
+A tile you put together yourself: the values of up to six sensors you pick in the inspector, or values, rings, bars,
+lines of words and tables that a template sensor in Home Assistant describes, drawn by the screen in its own fonts and colours. A room's climate on one tile, a list of rooms,
 the batteries that run low, the next departures from your stop: whatever a template can say.
 
 The card lays itself out for the tile it stands on. On a tile one row high and two columns or more the parts stand side
@@ -12,11 +12,12 @@ room as well. A tap opens the parts large on a card over the page, with their la
 ## Quick start, without a template
 
 1. In Tessera, open **Plugins**, choose **Custom card** and tick your screens. Each screen builds once.
-2. In Layout, place the **Custom card** tile from the library's Plugins group and leave its entity empty.
+2. In Layout, place the **Custom card** tile from the library's Plugins group and leave its **Entity** empty. That list
+   offers only template sensors with `elements` (below), so without a template it stays empty, and that is fine.
 3. Pick up to six sensors under **Value 1** to **Value 6** in its inspector. Each shows its value, its unit, its name
    and its icon (its own from Home Assistant, else one for its kind or its unit: temperature, humidity, CO2, power, a
    battery and more). A word all the names share ("Living room" of "Living room Temperature" and "Humidity living
-   room") heads the card, and the labels keep the rest. **Traffic lights** colours CO2, humidity and batteries green, yellow or red.
+   room") heads the card, and the labels keep the rest. **Traffic lights** colours CO2, humidity and batteries green, yellow or red, and the whole card turns yellow or red while one of them is off (it stays plain while all are fine).
 
 Choosing other sensors needs no new build. For rings, bars, tables, colours of your own and pictures, use a template
 (below): a tile whose entity is a template sensor with `elements` shows its template and leaves the six values out.
@@ -268,7 +269,10 @@ a ring its lowest and highest value. Fields at the end may be left out; a field 
   the mark changes. Several images on a
   card are one picture for the screen, sent again whole when one of them changes.
 - When the sensor is unavailable for a while, the tile keeps it and shows its state until `elements` is back.
-- A plugin tile cannot take a whole page; any other size of the grid is fine.
+- The tile takes any size up to 4 x 4, and the whole page with the inspector's **Whole page** switch (Tessera 0.4.98
+  or newer). A tap on a card of the whole page opens nothing, since the card a tap opens would be smaller. Numbers grow
+  only up to the screen's largest digits, so the whole page pays most for images (a count drawn as a picture) or many
+  parts.
 - The tile's background colour is set in the editor, as for every tile. Its inspector has three options of its own:
   **Show the name** (on) for the tile's name over the parts (off gives the parts its room), **Values in their
   colour** (off) to paint each number in its part's colour as well, readable in light and dark, and **Values in a row**

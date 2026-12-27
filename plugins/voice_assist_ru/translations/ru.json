@@ -16,7 +16,22 @@
     "ask": "Спросить сейчас",
     "wake_sound": "Звук активации",
     "thinking_sound": "Звук ожидания",
-    "show_popup": "Показывать окно"
+    "show_popup": "Показывать окно",
+    "timer": "Таймер",
+    "timer_done": "Время вышло",
+    "timer_paused": "Пауза",
+    "timer_about": "{name}, {length}",
+    "length_hours": "{n} ч | {n} ч",
+    "length_minutes": "{n} мин | {n} мин",
+    "length_seconds": "{n} с | {n} с",
+    "left_hours": "{n} ч {m} мин",
+    "left_minutes": "{n} мин",
+    "left_seconds": "{n} с",
+    "stop_hint": "Нажмите, чтобы выключить",
+    "stop_hint_voice": "Нажмите или скажите «stop»",
+    "or_tap": "или нажмите для вопроса",
+    "done_at": "до {time}",
+    "named_done": "{name}: время вышло"
   },
   "app": {
     "name": "Голосовой помощник RU",

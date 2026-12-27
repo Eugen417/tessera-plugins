@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 #include <string>
 
 namespace esphome::energy_flow_ru {
@@ -32,6 +33,15 @@ static void set_readable(lv_obj_t *label, tessera::Tone tone, theme::Role role) 
   if (reads_on_card(ui::tone_color(tone, role))) ui::set_tone(label, tone, role);
   else ui::set_color(label, theme::INK);
 }
+// An icon keeps its colour in both looks: where the mark's colour is too pale on the card, it is mixed with the ink
+// step by step until it reads, so amber stays a darker amber instead of turning into the ink.
+static void set_icon_color(lv_obj_t *icon, theme::Role role) {
+  const lv_color_t base = ui::color(role), ink = ui::color(theme::INK);
+  lv_color_t c = base;
+  for (int keep = 230; keep >= 30 && !reads_on_card(c); keep -= 20) c = lv_color_mix(base, ink, static_cast<uint8_t>(keep));
+  if (!reads_on_card(c)) c = ink;
+  if (!lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), c)) lv_obj_set_style_text_color(icon, c, 0);
+}
 
 static constexpr uint32_t ICON_SOLAR = 0xF0A72;  // solar-power
 static constexpr uint32_t ICON_HOME = 0xF02DC;   // home
@@ -39,11 +49,39 @@ static constexpr uint32_t ICON_GRID = 0xF0D3E;   // transmission-tower
 static constexpr uint32_t ICON_RIGHT = 0xF0054;  // arrow-right
 static constexpr uint32_t ICON_LEFT = 0xF004D;   // arrow-left
 static constexpr float FLOWING = 5.0f;           // watts below which nothing counts as flowing
+static constexpr lv_opa_t BAR_OPA = LV_OPA_70;   // the share bar's colours, softer than the icons
 
-// The colours of the three: the sun amber, the grid blue while it gives, green while it takes.
-static constexpr theme::Role SOLAR = theme::MARK_AMBER;
-static constexpr theme::Role IMPORT = theme::MARK_BLUE;
-static constexpr theme::Role EXPORT = theme::MARK_GREEN;
+// The colours of the sun, the grid while it gives and while it takes, and the battery. Each tile and the card set
+// them from their own settings before they draw (use_colors), so every view paints in its own.
+static theme::Role SOLAR = theme::MARK_AMBER;
+static theme::Role IMPORT = theme::MARK_BLUE;
+static theme::Role EXPORT = theme::MARK_GREEN;
+static theme::Role BATTERY = theme::MARK_GREEN;
+static void use_colors(const Colors &c) {
+  SOLAR = c.solar;
+  IMPORT = c.import;
+  EXPORT = c.export_;
+  BATTERY = c.battery;
+}
+
+// A colour option's value ("green", "amber", "blue", "purple") as a role of the mark; `fallback` for anything else.
+static theme::Role mark(const char *v, theme::Role fallback) {
+  if (!v) return fallback;
+  if (strcmp(v, "green") == 0) return theme::MARK_GREEN;
+  if (strcmp(v, "amber") == 0) return theme::MARK_AMBER;
+  if (strcmp(v, "blue") == 0) return theme::MARK_BLUE;
+  if (strcmp(v, "purple") == 0) return theme::MARK_PURPLE;
+  return fallback;
+}
+
+Colors Colors::from(JsonObjectConst o) {
+  Colors c;
+  c.solar = mark(o["color_solar"] | "", c.solar);
+  c.import = mark(o["color_import"] | "", c.import);
+  c.export_ = mark(o["color_export"] | "", c.export_);
+  c.battery = mark(o["color_battery"] | "", c.battery);
+  return c;
+}
 
 // A label inside a circle: a child of it, so the two are one part, centred in it.
 static void inside(lv_obj_t *circle, lv_obj_t *label, int w, int h, int dy = 0) {
@@ -55,52 +93,104 @@ static void inside(lv_obj_t *circle, lv_obj_t *label, int w, int h, int dy = 0) 
 
 // ---- Reading the sensors ------------------------------------------------------------------------------------------
 
-static bool known(const std::string &s) { return !s.empty() && s != "unknown" && s != "unavailable" && s != "None"; }
+// The option ids, in the order of enum Source.
+static const char *const KEYS[SOURCES] = {"grid", "pv", "home", "pv_today", "coverage", "forecast", "grid_today",
+                                          "battery", "battery_soc", "grid_import", "grid_export"};
 
-float EnergyFlow::number(int index) const {
-  const text_sensor::TextSensor *s = index >= 0 && index < FIELD_COUNT ? fields_[index] : nullptr;
-  if (!s || !s->has_state() || !known(s->state)) return NAN;
+// A number of a state as Home Assistant sends it; NAN for "unknown", "unavailable" or anything else that is no number.
+static float number(const char *state) {
+  if (!state || !*state) return NAN;
   char *end = nullptr;
-  const float v = strtof(s->state.c_str(), &end);
-  return end == s->state.c_str() ? NAN : v;
+  const float v = strtof(state, &end);
+  return end == state || !std::isfinite(v) ? NAN : v;
 }
 
-const char *EnergyFlow::unit(int index) const {
-  const text_sensor::TextSensor *s = index >= 0 && index < FIELD_COUNT ? fields_[index] : nullptr;
-  return s && s->has_state() ? s->state.c_str() : "";
-}
+// A unit of energy (Wh, kWh, MWh) rather than of power.
+static bool energy_unit(const char *unit) { return strstr(unit, "Wh") || strstr(unit, "wh"); }
 
-// Power in W whatever the sensor's unit (W, kW, MW).
+// Power in W whatever the sensor's unit (W, kW, MW); NAN for a unit of energy.
 static float watts(float v, const char *unit) {
-  if (std::isnan(v)) return v;
-  if (strcmp(unit, "kW") == 0) return v * 1000.0f;
-  if (strcmp(unit, "MW") == 0) return v * 1000000.0f;
+  if (std::isnan(v) || energy_unit(unit)) return NAN;
+  if (unit[0] == 'k' || unit[0] == 'K') return v * 1000.0f;
+  if (unit[0] == 'M') return v * 1000000.0f;
   return v;
 }
 
 // Energy in kWh whatever the sensor's unit (Wh, kWh, MWh).
 static float kwh(float v, const char *unit) {
   if (std::isnan(v)) return v;
-  if (strcmp(unit, "Wh") == 0) return v / 1000.0f;
+  if (strcasecmp(unit, "Wh") == 0) return v / 1000.0f;
   if (strcmp(unit, "MWh") == 0) return v * 1000.0f;
   return v;
 }
 
-Reading EnergyFlow::read(bool invert) const {
+Values EnergyFlow::parse(JsonObjectConst data) {
+  Values out;
+  JsonObjectConst entities = data["entities"];
+  for (int i = 0; i < SOURCES; ++i) {
+    // An option nobody filled in is not there.
+    JsonObjectConst e = entities[KEYS[i]];
+    if (e.isNull()) continue;
+    const float v = number(e["state"] | "");
+    const char *unit = e["attributes"]["unit_of_measurement"] | "";
+    switch (i) {
+      case S_GRID:
+      case S_GRID_IMPORT:
+      case S_GRID_EXPORT:
+        out.grid_chosen = true;
+        out.grid_energy = energy_unit(unit);
+        out.value[i] = watts(v, unit);
+        break;
+      case S_PV:
+      case S_HOME:
+      case S_BATTERY:
+        out.value[i] = watts(v, unit);
+        break;
+      case S_COVERAGE:
+      case S_BATTERY_SOC:
+        out.value[i] = v;
+        break;
+      default:
+        out.value[i] = kwh(v, unit);
+    }
+  }
+  return out;
+}
+
+Reading EnergyFlow::read(const Values &v, bool invert, bool battery_invert) {
   Reading r;
-  r.grid = watts(number(F_GRID), unit(F_GRID_UNIT));
+  // Two sensors, one for import and one for export, take the place of the single grid sensor: on a house where
+  // phases are not netted both can flow at once. The grid is then what comes in less what goes out.
+  const float in = v.value[S_GRID_IMPORT], out = v.value[S_GRID_EXPORT];
+  r.split = !std::isnan(in) || !std::isnan(out);
+  if (r.split) {
+    r.grid_in = std::isnan(in) ? 0.0f : std::max(0.0f, in);
+    r.grid_out = std::isnan(out) ? 0.0f : std::max(0.0f, out);
+    r.grid = r.grid_in - r.grid_out;
+  } else {
+    r.grid = v.value[S_GRID];
+    if (!std::isnan(r.grid) && invert) r.grid = -r.grid;
+  }
   r.have_grid = !std::isnan(r.grid);
-  if (r.have_grid && invert) r.grid = -r.grid;
-  r.pv = watts(number(F_PV), unit(F_PV_UNIT));
+  r.note = r.have_grid ? nullptr : !v.grid_chosen ? "choose" : v.grid_energy ? "not_power" : "no_value";
+  r.pv = v.value[S_PV];
   if (!std::isnan(r.pv)) r.pv = std::max(0.0f, r.pv);
-  if (r.have_grid) r.home = std::max(0.0f, r.grid + (std::isnan(r.pv) ? 0.0f : r.pv));
-  r.coverage = number(F_COVERAGE);
+  r.battery = v.value[S_BATTERY];
+  if (!std::isnan(r.battery) && battery_invert) r.battery = -r.battery;
+  r.soc = v.value[S_BATTERY_SOC];
+  if (!std::isnan(r.soc)) r.soc = std::max(0.0f, std::min(100.0f, r.soc));
+  // The house's own sensor where there is one; else grid + solar + what the battery gives (less what it takes).
+  r.home = v.value[S_HOME];
+  if (!std::isnan(r.home)) r.home = std::max(0.0f, r.home);
+  else if (r.have_grid)
+    r.home = std::max(0.0f, r.grid + (std::isnan(r.pv) ? 0.0f : r.pv) + (std::isnan(r.battery) ? 0.0f : r.battery));
+  r.coverage = v.value[S_COVERAGE];
   if (std::isnan(r.coverage) && !std::isnan(r.pv) && !std::isnan(r.home))
     r.coverage = r.home > FLOWING ? 100.0f * std::min(r.pv, r.home) / r.home : (r.pv > FLOWING ? 100.0f : 0.0f);
   if (!std::isnan(r.coverage)) r.coverage = std::max(0.0f, std::min(100.0f, r.coverage));
-  r.pv_today = kwh(number(F_PV_TODAY), unit(F_PV_TODAY_UNIT));
-  r.forecast = kwh(number(F_FORECAST), unit(F_FORECAST_UNIT));
-  r.grid_today = kwh(number(F_GRID_TODAY), unit(F_GRID_TODAY_UNIT));
+  r.pv_today = v.value[S_PV_TODAY];
+  r.forecast = v.value[S_FORECAST];
+  r.grid_today = v.value[S_GRID_TODAY];
   return r;
 }
 
@@ -163,30 +253,63 @@ class FlowView {
     height_ = height;
     today_ = today;
     label_h_ = ui::line_height(Font::BODY);
+    // The values in the large font where the tile is high and wide enough for it (four columns included), so they
+    // stand out from their names; the title font otherwise.
     value_font_ = large && ui::large() ? Font::VALUE : Font::TITLE;
+    if (value_font_ == Font::TITLE && ui::line_height(Font::BODY) + ui::line_height(Font::VALUE) <= height &&
+        4 * (ui::mm(12) + ui::px(8) + ui::text_width("8,88 kW", Font::VALUE)) +
+                3 * (ui::line_height(Font::ICON_SMALL) + ui::px(8)) <= width)
+      value_font_ = Font::VALUE;
     value_h_ = ui::line_height(value_font_);
     body_h_ = label_h_;
     gap_ = ui::px(ui::large() ? (large ? 14 : 8) : 5);
-    bar_h_ = ui::px(large ? 10 : 6);
+    // A thin, quiet bar: it says how the house's use is shared, it is not the headline.
+    bar_h_ = ui::px(large ? 6 : 4);
     arrow_w_ = ui::line_height(Font::ICON_SMALL);
-
     const int text_h = label_h_ + value_h_;
-    dia_ = std::min(ui::mm(large ? 16 : 12), std::max(ui::line_height(Font::ICON_SMALL) + ui::px(8), text_h));
-    dia_ = std::min(dia_, height_);
-    big_icon_ = dia_ >= ui::line_height(Font::ICON) + ui::px(10);
-    main_h_ = std::max(dia_, text_h);
 
-    // Side by side when three circles and their values fit, with the arrows between them.
-    const int need = dia_ + ui::px(8) + ui::text_width("8,88 kW", value_font_);
-    wide_ = 3 * need + 2 * (arrow_w_ + ui::px(8)) <= width_;
+    // The row: each column its icon over its value, both in the middle of the column. Side by side when three
+    // values fit with an arrow's gap between them; a fourth column for the battery where that fits too.
+    const int col_gap = arrow_w_ + ui::px(12);
+    const int need = ui::text_width("8,88 kW", value_font_) + ui::px(4);
+    wide_ = 3 * need + 2 * col_gap <= width_;
+    four_ = 4 * need + 3 * col_gap <= width_;
+    if (wide_) {
+      // The large icon where the height leaves room for it and for the bar; the names under the values only where
+      // there is room for them as well.
+      const int rest = gap_ + share_h();
+      // The large values only where they leave room for the bar under them.
+      if (value_font_ == Font::VALUE && ui::line_height(Font::ICON_SMALL) + ui::px(2) + value_h_ + rest > height_) {
+        value_font_ = Font::TITLE;
+        value_h_ = ui::line_height(value_font_);
+      }
+      icon_font_ = ui::line_height(Font::ICON) + value_h_ + ui::px(2) + rest <= height_ ? Font::ICON : Font::ICON_SMALL;
+      const int ih = ui::line_height(icon_font_);
+      labels_ = ih + value_h_ + label_h_ + ui::px(2) + rest <= height_;
+      main_h_ = ih + ui::px(2) + value_h_ + (labels_ ? label_h_ : 0);
+      dia_ = ih;
+      big_icon_ = icon_font_ == Font::ICON;
+    } else {
+      // Narrow: the grid's icon beside its name and value.
+      dia_ = std::min(ui::mm(12), std::max(ui::line_height(Font::ICON_SMALL) + ui::px(8), text_h));
+      dia_ = std::min(dia_, height_);
+      big_icon_ = dia_ >= ui::line_height(Font::ICON) + ui::px(10);
+      icon_font_ = big_icon_ ? Font::ICON : Font::ICON_SMALL;
+      labels_ = true;
+      main_h_ = std::max(dia_, text_h);
+    }
 
     for (Block &b : blocks_) {
       b.circle = ui::block(parent, theme::TRACK);
       lv_obj_set_style_radius(b.circle, LV_RADIUS_CIRCLE, 0);
-      b.icon = ui::label(b.circle, big_icon_ ? Font::ICON : Font::ICON_SMALL, theme::MUTED);
+      b.icon = ui::label(b.circle, icon_font_, theme::MUTED);
       lv_obj_set_style_text_align(b.icon, LV_TEXT_ALIGN_CENTER, 0);
       b.label = ui::label(parent, Font::BODY, theme::MUTED);
       b.value = ui::label(parent, value_font_, theme::INK);
+      if (wide_) {
+        lv_obj_set_style_text_align(b.label, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_align(b.value, LV_TEXT_ALIGN_CENTER, 0);
+      }
     }
     for (lv_obj_t *&a : arrows_) {
       a = ui::label(parent, Font::ICON_SMALL, theme::MUTED);
@@ -195,10 +318,17 @@ class FlowView {
     share_track_ = ui::block(parent, theme::TRACK);
     share_sun_ = ui::block(parent, SOLAR);
     share_grid_ = ui::block(parent, IMPORT);
+    // Round ends, and the colours a little softer than the icons so the bar stays calm.
+    for (lv_obj_t *o : {share_track_, share_sun_, share_grid_}) lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    set_bg_opa(share_sun_, BAR_OPA);
+    set_bg_opa(share_grid_, BAR_OPA);
     share_left_ = ui::label(parent, Font::BODY, theme::MUTED);
     share_right_ = ui::label(parent, Font::BODY, theme::MUTED);
-    lv_obj_set_style_text_align(share_right_, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_align(share_left_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_align(share_right_, LV_TEXT_ALIGN_CENTER, 0);
     day_ = ui::label(parent, Font::BODY, theme::INK_SOFT);
+    battery_ = ui::label(parent, Font::BODY, theme::INK_SOFT);
+    bat_icon_ = ui::label(parent, Font::ICON_SMALL, theme::MUTED);
     fc_track_ = ui::block(parent, theme::TRACK);
     fc_fill_ = ui::block(parent, SOLAR);
     fc_label_ = ui::label(parent, Font::BODY, theme::MUTED);
@@ -207,7 +337,7 @@ class FlowView {
     // Nothing shows until the first paint has placed it.
     for (Block &b : blocks_) hide_block(b);
     for (lv_obj_t *o : {arrows_[0], arrows_[1], share_track_, share_sun_, share_grid_, share_left_, share_right_, day_,
-                        fc_track_, fc_fill_, fc_label_})
+                        battery_, bat_icon_, fc_track_, fc_fill_, fc_label_})
       show(o, false);
   }
 
@@ -215,10 +345,10 @@ class FlowView {
     if (!r.have_grid) {
       for (Block &b : blocks_) hide_block(b);
       for (lv_obj_t *o : {arrows_[0], arrows_[1], share_track_, share_sun_, share_grid_, share_left_, share_right_, day_,
-                          fc_track_, fc_fill_, fc_label_})
+                          battery_, bat_icon_, fc_track_, fc_fill_, fc_label_})
         show(o, false);
       show(note_, true);
-      ui::set_text(note_, plugin_->text("choose"));
+      ui::set_text(note_, plugin_->text(r.note));
       ui::set_color(note_, theme::MUTED);
       shown_ = -1;
       return;
@@ -226,10 +356,14 @@ class FlowView {
     ui::set_text(note_, "");
     show(note_, false);
 
-    // Which parts there is something for, and of those which fit, in this order: the share bar, the day, the
-    // forecast. A change of them places everything again.
+    // Which parts there is something for, and of those which fit, in this order: the battery (as a line where it has
+    // no column in the row), the share bar, the day, the forecast. A change of them places everything again.
     const bool has_pv = !std::isnan(r.pv);
     const std::string day = day_text(r);
+    const std::string battery = battery_text(r);
+    const bool has_battery = !battery.empty();
+    const bool in_row = has_battery && wide_ && four_;
+    const bool want_battery = has_battery && !in_row;
     const bool want_share = !std::isnan(r.coverage) && r.home > FLOWING;
     const bool want_day = today_ && !day.empty();
     const bool want_fc = today_ && !std::isnan(r.forecast) && r.forecast > 0 && !std::isnan(r.pv_today);
@@ -240,16 +374,27 @@ class FlowView {
         parts |= bit;
       }
     };
+    take(want_battery, body_h_, 16);
     take(want_share, share_h(), 1);
     take(want_day, body_h_, 2);
     take(want_fc, bar_h_ + ui::px(4) + body_h_, 4);
-    const int layout = parts | (has_pv ? 8 : 0);
+    const int layout = parts | (has_pv ? 8 : 0) | (in_row ? 32 : 0);
     if (layout != shown_) {
       shown_ = layout;
-      arrange(parts, has_pv, used);
+      arrange(parts, has_pv, used, in_row);
     }
 
-    paint_blocks(r, has_pv);
+    paint_blocks(r, has_pv, in_row);
+    show(battery_, parts & 16);
+    show(bat_icon_, parts & 16);
+    ui::set_text(battery_, parts & 16 ? battery : "");
+    ui::set_text(bat_icon_, parts & 16 ? ui::icon(battery_icon(r)) : "");
+    if (parts & 16) {
+      if (r.battery > FLOWING) set_readable(battery_, Tone::NORMAL, BATTERY);
+      else ui::set_color(battery_, theme::INK_SOFT);
+      if (r.battery < -FLOWING) set_icon_color(bat_icon_, BATTERY);
+      else ui::set_color(bat_icon_, theme::MUTED);
+    }
     paint_share(r, parts & 1);
     show(day_, parts & 2);
     ui::set_text(day_, parts & 2 ? day : "");
@@ -270,18 +415,27 @@ class FlowView {
   struct Block {
     lv_obj_t *circle{}, *icon{}, *label{}, *value{};
   };
-  enum { SUN, HOME, GRID };
+  enum { SUN, HOME, GRID, BAT };
 
   int share_h() const { return bar_h_ + ui::px(4) + body_h_; }
   // Narrow: the grid's circle and value, the sun's line under it.
   int compact_main_h(bool has_pv) const { return main_h_ + (has_pv ? body_h_ : 0); }
 
   // Places every part for the parts shown, the whole block in the middle of the height.
-  void arrange(int parts, bool has_pv, int used) {
+  void arrange(int parts, bool has_pv, int used, bool in_row) {
     int y = std::max(0, (height_ - used) / 2);
     const int text_h = label_h_ + value_h_;
-    const int ih = ui::line_height(big_icon_ ? Font::ICON : Font::ICON_SMALL);
+    const int ih = ui::line_height(icon_font_);
     auto put_block = [&](Block &b, int x, int w) {
+      if (wide_) {
+        // The icon over the value (and its name where there is room), all centred in the column, so the arrows
+        // in the gaps end up halfway between two of them.
+        place(b.circle, x + (w - ih) / 2, y, ih, ih);
+        inside(b.circle, b.icon, ih, ih);
+        place(b.value, x, y + ih + ui::px(2), w, value_h_);
+        place(b.label, x, y + ih + ui::px(2) + value_h_, w, label_h_);
+        return;
+      }
       place(b.circle, x, y + (main_h_ - dia_) / 2, dia_, dia_);
       inside(b.circle, b.icon, dia_, ih);
       const int tx = x + dia_ + ui::px(8), tw = std::max(1, w - dia_ - ui::px(8));
@@ -289,33 +443,58 @@ class FlowView {
       place(b.value, tx, y + (main_h_ - text_h) / 2 + label_h_, tw, value_h_);
     };
     if (wide_) {
-      // Three columns: the sun at the left edge, the house in the middle, the grid at the right edge; the arrows in
-      // the gaps between them.
-      const int col = (width_ - 2 * (arrow_w_ + ui::px(8))) / 3;
-      const int step = col + arrow_w_ + ui::px(8);
-      for (int i = 0; i < 3; ++i) put_block(blocks_[i], i * step, col);
+      // Equal columns for what there is, in this order: the sun, the house, the grid, the battery. A missing sun
+      // leaves no gap; its column goes to the others. The arrows sit in the middle of the gaps: sun to house, house
+      // and grid; none to the battery.
+      int order[4], n = 0;
+      if (has_pv) order[n++] = SUN;
+      order[n++] = HOME;
+      order[n++] = GRID;
+      if (in_row) order[n++] = BAT;
+      if (!has_pv) hide_block(blocks_[SUN]);
+      if (!in_row) hide_block(blocks_[BAT]);
+      const int gap = arrow_w_ + ui::px(12);
+      const int col = (width_ - (n - 1) * gap) / n;
       const int ah = ui::line_height(Font::ICON_SMALL);
-      for (int i = 0; i < 2; ++i)
-        place(arrows_[i], (i + 1) * step - arrow_w_ - ui::px(4), y + (main_h_ - ah) / 2, arrow_w_, ah);
+      for (int i = 0; i < n; ++i) {
+        const int x = i * (col + gap);
+        put_block(blocks_[order[i]], x, col);
+        // The gap after this column: the sun's arrow after the sun, the grid's arrow after the house.
+        if (i + 1 < n) {
+          // Level with the icons, which carry the flow; the arrow's middle in the gap's middle.
+          const int ax = x + col + (gap - arrow_w_) / 2, ay = y + (ih - ah) / 2;
+          if (order[i] == SUN) place(arrows_[0], ax, ay, arrow_w_, ah);
+          if (order[i] == HOME) place(arrows_[1], ax, ay, arrow_w_, ah);
+        }
+      }
       y += main_h_;
     } else {
       // The grid's block over the whole width, the sun's power in one line under it; no house, no arrows.
       put_block(blocks_[GRID], 0, width_);
       hide_block(blocks_[SUN]);
       hide_block(blocks_[HOME]);
+      hide_block(blocks_[BAT]);
       y += main_h_;
       if (has_pv) {
         place(blocks_[SUN].label, 0, y, width_, body_h_);
         y += body_h_;
       }
     }
+    if (parts & 16) {
+      y += gap_;
+      // The battery's icon in front, the text beside it.
+      const int iw = ui::line_height(Font::ICON_SMALL);
+      place(bat_icon_, 0, y + (body_h_ - iw) / 2, iw, iw);
+      place(battery_, iw + ui::px(4), y, std::max(1, width_ - iw - ui::px(4)), body_h_);
+      y += body_h_;
+    }
     if (parts & 1) {
       y += gap_;
       share_y_ = y;
       place(share_track_, 0, y, width_, bar_h_);
-      const int lw = width_ * 2 / 3;
-      place(share_left_, 0, y + bar_h_ + ui::px(4), lw, body_h_);
-      place(share_right_, width_ - (width_ - lw), y + bar_h_ + ui::px(4), width_ - lw, body_h_);
+      // One caption under the bar, in its middle.
+      place(share_left_, 0, y + bar_h_ + ui::px(4), width_, body_h_);
+      place(share_right_, 0, y + bar_h_ + ui::px(4), width_, body_h_);
       y += share_h();
     }
     if (parts & 2) {
@@ -338,21 +517,20 @@ class FlowView {
   }
   void show_block(Block &b) {
     show(b.circle, true);
-    show(b.label, true);
+    show(b.label, labels_);
     show(b.value, true);
   }
 
-  // A circle tinted in its colour with the icon in full colour while power flows there; grey while not.
+  // Just the icon, no circle behind it: in full colour while power flows there, grey while not.
   static void paint_circle(Block &b, uint32_t icon, theme::Role role, bool active) {
     show(b.circle, true);
-    ui::set_fill(b.circle, Tone::NORMAL, active ? role : theme::TRACK);
-    set_bg_opa(b.circle, active ? LV_OPA_20 : LV_OPA_60);
+    set_bg_opa(b.circle, LV_OPA_TRANSP);
     ui::set_text(b.icon, ui::icon(icon));
-    if (active) set_readable(b.icon, Tone::NORMAL, role);
+    if (active) set_icon_color(b.icon, role);
     else ui::set_color(b.icon, theme::MUTED);
   }
 
-  void paint_blocks(const Reading &r, bool has_pv) {
+  void paint_blocks(const Reading &r, bool has_pv, bool in_row) {
     const bool importing = r.grid > FLOWING, exporting = r.grid < -FLOWING;
     const theme::Role grid_role = exporting ? EXPORT : IMPORT;
     Block &g = blocks_[GRID];
@@ -388,9 +566,29 @@ class FlowView {
       show(arrows_[0], sunny);
       show(arrows_[1], importing || exporting);
       ui::set_text(arrows_[0], sunny ? ui::icon(ICON_RIGHT) : "");
-      set_readable(arrows_[0], Tone::NORMAL, SOLAR);
+      set_icon_color(arrows_[0], SOLAR);
       ui::set_text(arrows_[1], importing ? ui::icon(ICON_LEFT) : exporting ? ui::icon(ICON_RIGHT) : "");
-      set_readable(arrows_[1], Tone::NORMAL, grid_role);
+      set_icon_color(arrows_[1], grid_role);
+      Block &b = blocks_[BAT];
+      if (in_row) {
+        // "25 % · discharging" over the power; the icon shows the charge, tinted while power flows.
+        const bool has_power = !std::isnan(r.battery), has_soc = !std::isnan(r.soc);
+        const bool flowing = has_power && std::fabs(r.battery) > FLOWING;
+        show_block(b);
+        paint_circle(b, battery_icon(r), BATTERY, flowing);
+        std::string label = has_soc ? tessera::format(plugin_->text("percent"), percent(r.soc)) : plugin_->text("battery");
+        if (has_power && has_soc) {
+          label += " · ";
+          label += plugin_->text(r.battery > FLOWING ? "bat_out_short" : r.battery < -FLOWING ? "bat_in_short" : "bat_idle");
+        }
+        ui::set_text(b.label, label);
+        ui::set_color(b.label, theme::MUTED);
+        ui::set_text(b.value, has_power ? plugin_->power_text(std::fabs(r.battery))
+                                        : tessera::format(plugin_->text("percent"), percent(r.soc)));
+        ui::set_color(b.value, theme::INK);
+      } else {
+        hide_block(b);
+      }
     } else {
       // Narrow: "Solar 1,24 kW" in one line under the grid, amber while the sun gives.
       show(s.label, has_pv);
@@ -412,12 +610,16 @@ class FlowView {
       place(share_grid_, sun_w, share_y_, std::max(1, grid_w), bar_h_);
       ui::set_fill(share_sun_, Tone::NORMAL, SOLAR);
       ui::set_fill(share_grid_, Tone::NORMAL, IMPORT);
+      set_bg_opa(share_sun_, BAR_OPA);
+      set_bg_opa(share_grid_, BAR_OPA);
     }
-    show(share_left_, on);
-    show(share_right_, on);
-    ui::set_text(share_left_, on ? tessera::format(plugin_->text("coverage"), percent(r.coverage)) : "");
-    ui::set_text(share_right_,
-                 on && r.grid > FLOWING ? tessera::format(plugin_->text("grid_share"), 100 - percent(r.coverage)) : "");
+    // One caption, not two that say the same: the sun's share while it covers something, else the grid's.
+    const bool sun_part = on && percent(r.coverage) > 0;
+    const bool grid_part = on && !sun_part && r.grid > FLOWING;
+    show(share_left_, sun_part);
+    show(share_right_, grid_part);
+    ui::set_text(share_left_, sun_part ? tessera::format(plugin_->text("coverage"), percent(r.coverage)) : "");
+    ui::set_text(share_right_, grid_part ? tessera::format(plugin_->text("grid_share"), 100 - percent(r.coverage)) : "");
     ui::set_color(share_left_, theme::MUTED);
     ui::set_color(share_right_, theme::MUTED);
   }
@@ -440,6 +642,30 @@ class FlowView {
     ui::set_color(fc_label_, theme::MUTED);
   }
 
+  // "80 % · charging 1,20 kW" beside the battery's icon; only what is known, empty without a battery sensor.
+  std::string battery_text(const Reading &r) const {
+    const bool has_power = !std::isnan(r.battery), has_soc = !std::isnan(r.soc);
+    if (!has_power && !has_soc) return "";
+    std::string out;
+    if (has_soc) out = tessera::format(plugin_->text("percent"), percent(r.soc));
+    if (has_power) {
+      const char *key = r.battery > FLOWING ? "bat_out" : r.battery < -FLOWING ? "bat_in" : "bat_idle";
+      if (!out.empty()) out += " · ";
+      out += tessera::fill(plugin_->text(key), "v", plugin_->power_text(std::fabs(r.battery)));
+    }
+    return out;
+  }
+
+  // The battery as it is: charging, or filled in steps of ten by its charge.
+  static uint32_t battery_icon(const Reading &r) {
+    if (!std::isnan(r.battery) && r.battery < -FLOWING) return 0xF0084;  // battery-charging
+    if (std::isnan(r.soc)) return 0xF0079;                                // battery
+    const int step = static_cast<int>(r.soc + 5.0f) / 10;                 // 0..10
+    if (step >= 10) return 0xF0079;                                       // battery (full)
+    if (step <= 0) return 0xF008E;                                        // battery-outline
+    return 0xF007A + (step - 1);                                          // battery-10 .. battery-90
+  }
+
   // "Today: solar 3,4 kWh · from the grid 5,2 kWh"; only what is known. Without a forecast bar the sun's day is here.
   std::string day_text(const Reading &r) const {
     std::string out;
@@ -456,12 +682,12 @@ class FlowView {
   const EnergyFlow *plugin_;
   int width_ = 0, height_ = 0, label_h_ = 0, value_h_ = 0, body_h_ = 0, gap_ = 0, bar_h_ = 0, arrow_w_ = 0;
   int dia_ = 0, main_h_ = 0, share_y_ = 0, fc_y_ = 0, shown_ = -1;
-  Font value_font_ = Font::TITLE;
-  bool today_ = true, wide_ = true, big_icon_ = false;
-  Block blocks_[3];
+  Font value_font_ = Font::TITLE, icon_font_ = Font::ICON_SMALL;
+  bool today_ = true, wide_ = true, four_ = false, big_icon_ = false, labels_ = true;
+  Block blocks_[4];
   lv_obj_t *arrows_[2]{};
   lv_obj_t *share_track_{}, *share_sun_{}, *share_grid_{}, *share_left_{}, *share_right_{};
-  lv_obj_t *day_{}, *fc_track_{}, *fc_fill_{}, *fc_label_{}, *note_{};
+  lv_obj_t *day_{}, *battery_{}, *bat_icon_{}, *fc_track_{}, *fc_fill_{}, *fc_label_{}, *note_{};
 };
 
 // ---- The tile ----------------------------------------------------------------------------------------
@@ -473,23 +699,36 @@ class FlowTile : public tessera::Tile {
   void create(const tessera::TileContext &c) override {
     tile_ = c.tile;
     invert_ = c.options["invert"] | false;
+    battery_invert_ = c.options["battery_invert"] | false;
+    colors_ = Colors::from(c.options);
+    use_colors(colors_);
     view_.create(c.parent, c.width, c.height, c.options["today"] | true, false);
   }
-  void on_tick(uint32_t) override { view_.paint(plugin_->read(invert_)); }
+  void on_state(JsonObjectConst data) override { values_ = EnergyFlow::parse(data); }
+  void on_tick(uint32_t) override {
+    use_colors(colors_);
+    view_.paint(EnergyFlow::read(values_, invert_, battery_invert_));
+  }
   void on_theme() override {
+    use_colors(colors_);
     view_.on_theme();
     on_tick(0);
   }
   void on_tap() override {
+    plugin_->card_values = values_;
     plugin_->card_invert = invert_;
+    plugin_->card_battery_invert = battery_invert_;
+    plugin_->card_colors = colors_;
     tessera::open_card(plugin_->plugin_id(), "details", "", tile_);
   }
 
  private:
   const EnergyFlow *plugin_;
   FlowView view_;
+  Values values_;
   int tile_ = -1;
-  bool invert_ = false;
+  bool invert_ = false, battery_invert_ = false;
+  Colors colors_;
 };
 
 // ---- The card ------------------------------------------------------------------------------------------------------
@@ -498,6 +737,8 @@ static constexpr uint32_t ICON_PANEL = 0xF0D9B;  // solar-panel
 static constexpr uint32_t ICON_LEAF = 0xF032A;   // leaf
 static constexpr uint32_t ICON_SUNNY = 0xF0599;  // weather-sunny
 static constexpr uint32_t ICON_METER = 0xF1A57;  // meter-electric
+static constexpr uint32_t ICON_BATTERY = 0xF0079;  // battery
+static constexpr uint32_t ICON_BATTERY_CHARGING = 0xF0084;  // battery-charging
 
 static void set_border(lv_obj_t *obj, theme::Role role) {
   const lv_color_t c = ui::color(role);
@@ -513,7 +754,11 @@ class DetailsCard : public tessera::Card {
   void open(const tessera::CardContext &c) override {
     width_ = c.width;
     height_ = c.height;
+    values_ = plugin_->card_values;
     invert_ = plugin_->card_invert;
+    battery_invert_ = plugin_->card_battery_invert;
+    colors_ = plugin_->card_colors;
+    use_colors(colors_);
     const bool large = ui::large();
     line_w_ = std::max(2, ui::px(large ? 3 : 2));
     ring_w_ = std::max(2, ui::px(large ? 4 : 3));
@@ -564,12 +809,18 @@ class DetailsCard : public tessera::Card {
   }
 
   void on_tick(uint32_t) override {
-    const Reading r = plugin_->read(invert_);
-    ui::set_text(note_, r.have_grid ? "" : plugin_->text("choose"));
+    use_colors(colors_);
+    const Reading r = EnergyFlow::read(values_, invert_, battery_invert_);
+    ui::set_text(note_, r.note ? plugin_->text(r.note) : "");
     paint_diagram(r);
     paint_list(r);
   }
 
+  // The tile it was opened from got new values.
+  void on_state(JsonObjectConst data) override {
+    values_ = EnergyFlow::parse(data);
+    on_tick(0);
+  }
   void on_theme() override { on_tick(0); }
 
  private:
@@ -584,7 +835,7 @@ class DetailsCard : public tessera::Card {
   // The lines: the sun down and to the grid, the sun down and to the house, the grid to the house.
   enum { SUN_DOWN_G, SUN_TO_GRID, SUN_DOWN_H, SUN_TO_HOME, GRID_HOME, LINES };
   enum { DOT_SUN_GRID, DOT_SUN_HOME, DOT_GRID_HOME, DOTS };
-  static constexpr int MAX_ROWS = 7;
+  static constexpr int MAX_ROWS = 10;
 
   void layout_diagram() {
     const int r = dia_ / 2;
@@ -615,9 +866,13 @@ class DetailsCard : public tessera::Card {
       show(n.extra, show_extra_);
       // The sun's name above it, the others' below.
       const int ny = i == SUN ? n.cy - r - label_h_ - ui::px(4) : n.cy + r + ui::px(4);
-      // The name a little wider than its circle, but inside the card at the edges.
-      const int name_w = dia_ + ui::px(40);
-      place(n.name, std::max(0, std::min(n.cx - name_w / 2, width_ - name_w)), std::max(0, ny), name_w, label_h_);
+      // The name a little wider than its circle, but inside its own share of the diagram: the sun's the whole width,
+      // the grid's the left half and the house's the right half, so the two names below never meet or reach into
+      // the list. A name too long for that ends in dots.
+      const int lo = i == HOME ? diagram_w_ / 2 : 0, hi = i == GRID ? diagram_w_ / 2 : diagram_w_;
+      const int name_w = std::max(1, std::min(dia_ + ui::px(40), hi - lo));
+      lv_label_set_long_mode(n.name, LV_LABEL_LONG_MODE_DOTS);
+      place(n.name, std::max(lo, std::min(n.cx - name_w / 2, hi - name_w)), std::max(0, ny), name_w, label_h_);
     }
     // Lines as in Home Assistant's card: two from the bottom of the sun, one bending left to the grid, one right to
     // the house, a little above the middle of the lower circles; the grid's line to the house a little below it.
@@ -642,7 +897,7 @@ class DetailsCard : public tessera::Card {
     set_border(n.ring, active ? role : theme::TRACK);
     ui::set_fill(n.ring, Tone::NORMAL, theme::CARD);
     ui::set_text(n.icon, ui::icon(icon));
-    if (active) set_readable(n.icon, Tone::NORMAL, role);
+    if (active) set_icon_color(n.icon, role);
     else ui::set_color(n.icon, theme::MUTED);
     ui::set_text(n.value, value);
     ui::set_color(n.value, theme::INK);
@@ -703,12 +958,26 @@ class DetailsCard : public tessera::Card {
     };
     Item items[MAX_ROWS];
     int n = 0;
-    if (r.have_grid) {
+    if (r.have_grid && r.split) {
+      // Both directions, each on its own row.
+      items[n++] = {ICON_GRID, IMPORT, plugin_->text("import"), plugin_->power_text(r.grid_in)};
+      items[n++] = {ICON_GRID, EXPORT, plugin_->text("export"), plugin_->power_text(r.grid_out)};
+    } else if (r.have_grid) {
       const bool exporting = r.grid < -FLOWING;
       items[n++] = {ICON_GRID, exporting ? EXPORT : IMPORT, plugin_->text(exporting ? "export" : "import"),
                     plugin_->power_text(r.grid)};
+    }
+    if (r.have_grid) {
       if (!std::isnan(r.pv)) items[n++] = {ICON_SOLAR, SOLAR, plugin_->text("row_pv"), plugin_->power_text(r.pv)};
       items[n++] = {ICON_HOME, theme::ACCENT, plugin_->text("row_home"), plugin_->power_text(r.home)};
+      if (!std::isnan(r.battery)) {
+        const char *key = r.battery > FLOWING ? "row_bat_out" : r.battery < -FLOWING ? "row_bat_in" : "row_battery";
+        items[n++] = {r.battery < -FLOWING ? ICON_BATTERY_CHARGING : ICON_BATTERY, BATTERY, plugin_->text(key),
+                      plugin_->power_text(r.battery)};
+      }
+      if (!std::isnan(r.soc))
+        items[n++] = {ICON_BATTERY, BATTERY, plugin_->text("row_soc"),
+                      tessera::format(plugin_->text("percent"), percent(r.soc))};
       if (!std::isnan(r.coverage))
         items[n++] = {ICON_LEAF, theme::MARK_GREEN, plugin_->text("row_coverage"),
                       tessera::format(plugin_->text("percent"), percent(r.coverage))};
@@ -734,6 +1003,13 @@ class DetailsCard : public tessera::Card {
       rows_shown_ = n;
       for (int i = 0; i < MAX_ROWS; ++i) {
         Row &row = rows_[i];
+        // Rows not in use are hidden and stay inside the card, so nothing lies below its edge.
+        const bool used = i < n;
+        for (lv_obj_t *o : {row.icon, row.name, row.value}) show(o, used);
+        if (!used) {
+          for (lv_obj_t *o : {row.icon, row.name, row.value, row.rule}) place(o, list_x_, 0, 1, 1);
+          continue;
+        }
         const int y = top + i * row_h;
         ui::set_font(row.name, name_font);
         place(row.icon, list_x_, y + (row_h - ih) / 2, ih, ih);
@@ -754,7 +1030,7 @@ class DetailsCard : public tessera::Card {
         place(row.value, list_x_ + list_w_ - value_w, y + (row_h - th) / 2, value_w, th);
       }
       if (on) {
-        set_readable(row.icon, Tone::NORMAL, items[i].role);
+        set_icon_color(row.icon, items[i].role);
         ui::set_color(row.name, theme::INK_SOFT);
         ui::set_color(row.value, theme::INK);
       }
@@ -767,7 +1043,9 @@ class DetailsCard : public tessera::Card {
   int width_ = 0, height_ = 0, diagram_w_ = 0, list_x_ = 0, list_w_ = 0, dia_ = 0, line_w_ = 0, ring_w_ = 0;
   int dot_ = 0, label_h_ = 0, value_h_ = 0, upper_y_ = 0, lower_y_ = 0, rows_shown_ = -1;
   bool show_extra_ = true;
-  bool invert_ = false;
+  bool invert_ = false, battery_invert_ = false;
+  Colors colors_;
+  Values values_;
   Node nodes_[3];
   lv_obj_t *lines_[LINES]{}, *dots_[DOTS]{};
   Row rows_[MAX_ROWS];

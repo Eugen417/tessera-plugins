@@ -1,12 +1,26 @@
 # What tools/preview.py and the picture on the Plugins page show (docs/PREVIEW.md): made-up entities of many kinds,
 # so the picture shows the range. The first examples come first on the picture.
 tiles:
+  - { tile: status, name: WC, entity: binary_sensor.wc_free, sizes: [1x1, 2x1, 2x2, 4x2],
+      options: { kind: presence, on_color: red, off_color: green, on_text: Occupied, off_text: Free, tint: true, tint_off: true } }
+  - { tile: status, name: WC, entity: binary_sensor.wc_occupied, sizes: [1x1, 2x1, 2x2, 4x2],
+      options: { kind: presence, on_color: red, off_color: green, on_text: Occupied, off_text: Free, tint: true, tint_off: true } }
+  - { tile: status, name: WC, entity: binary_sensor.wc_unavailable, sizes: [2x2],
+      options: { kind: presence, on_color: red, off_color: green, tint: true, tint_off: true } }
+  - { tile: status, name: WC, entity: binary_sensor.wc_free, sizes: [2x1],
+      options: { kind: presence, on_color: red, off_color: green, tint: false, tint_off: true } }
   - { tile: status, name: Front door, entity: binary_sensor.front_door, sizes: [1x1] }
   - { tile: status, name: Windows, entity: binary_sensor.windows, sizes: [1x1], options: { off_text: All closed } }
   - { tile: status, name: Hall light, entity: light.hall, sizes: [1x1] }
   - { tile: status, name: Washer, entity: binary_sensor.washer, sizes: [1x1], options: { kind: appliance } }
   - { tile: status, name: Garage, entity: cover.garage, sizes: [2x1], options: { kind: garage } }
+  - { tile: status, name: Porch light, entity: light.hall, sizes: [1x1, 2x1], options: { text_size: large } }
+  - { tile: status, name: Front door, entity: binary_sensor.front_door, sizes: [1x1, 2x2], options: { text_size: xlarge } }
+  - { tile: status, name: Diesel, entity: sensor.diesel_price, sizes: [1x1, 2x1],
+      options: { kind: text, icon: cash, on_color: blue, on_text: Diesel } }
   - { tile: status, name: Back door, entity: lock.back_door, sizes: [1x1] }
+  - { tile: status, name: Alarm, entity: binary_sensor.front_door, sizes: [1x1],
+      options: { icon: home, show_name: false, show_state: false } }
   - { tile: status, name: Hallway, entity: binary_sensor.hallway_motion, sizes: [1x1] }
   - { tile: status, name: Living room, entity: sensor.living_room_temperature, sizes: [1x1],
       options: {} }
@@ -14,6 +28,15 @@ tiles:
   - { tile: status, name: Basement, entity: binary_sensor.basement_leak, sizes: [1x1] }
 
 states:
+  binary_sensor.wc_free:
+    state: "off"
+    attributes: { device_class: occupancy, friendly_name: WC }
+  binary_sensor.wc_occupied:
+    state: "on"
+    attributes: { device_class: occupancy, friendly_name: WC }
+  binary_sensor.wc_unavailable:
+    state: unavailable
+    attributes: { device_class: occupancy, friendly_name: WC }
   binary_sensor.front_door:
     state: "off"
     attributes: { device_class: door, friendly_name: Front door }
@@ -29,6 +52,9 @@ states:
   cover.garage:
     state: "closed"
     attributes: { device_class: garage, friendly_name: Garage }
+  sensor.diesel_price:
+    state: "1.659"
+    attributes: { unit_of_measurement: €, friendly_name: Diesel }
   lock.back_door:
     state: "locked"
     attributes: { friendly_name: Back door }

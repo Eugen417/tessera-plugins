@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1 - 2026-11-22
+- The inspector says it at Value 1: leave Entity empty for a card without a template. Its list offers only template
+  sensors, so without one it stays empty, which looked like a list that does not open (#8).
+- The Plugins page names the simple card first: your sensors' values, picked in the inspector.
+
+## 0.9.0 - 2026-11-18
+- A card can take the whole page: the inspector's Whole page switch (plugin API 0.25, Tessera 0.4.98). A page of
+  large numbers, such as a count at the door, needs no grid of tiles. A tap on it opens nothing: the card a tap opens would be smaller.
+- Traffic lights colour the whole card: yellow or red while one of Values 1 to 6 is fair or poor, plain while all are
+  fine (plugin API 0.26, set_card_color). Its bars and rings keep their track readable on the coloured card.
+- Needs Tessera 0.4.98.
+
 ## 0.8.0 - 2026-10-30
 - A card without a template: pick up to six sensors under Value 1 to Value 6 in the tile's inspector (plugin API
   0.15). Each shows its value with its unit, its name and its icon, its own or one for its kind of sensor (its device

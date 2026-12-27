@@ -110,7 +110,7 @@ def main():
         '// Written by tools/make_zones.py from the tzdata POSIX rules: do not edit.',
         '#include <cstdint>',
         '',
-        'namespace esphome::world_clock {',
+        'namespace esphome::world_clock_ru {',
         '',
         '// When daylight saving starts or ends: the `week`th `weekday` (0 Sunday) of `month`, `time` seconds after',
         '// midnight local time (week 5 is the last). A month of 0 is no rule.',
@@ -122,10 +122,10 @@ def main():
         *rows,
         '};',
         '',
-        '}  // namespace esphome::world_clock',
+        '}  // namespace esphome::world_clock_ru',
         '',
     ]
-    (HERE / 'components' / 'world_clock' / 'zones.h').write_text('\n'.join(lines))
+    (HERE / 'components' / 'world_clock_ru' / 'zones.h').write_text('\n'.join(lines))
     # The cities' names: in the app (the editor's list) and on the screen (the name over a clock).
     for language, column in (('en', 1), ('de', 2)):
         path = HERE / 'translations' / f'{language}.json'

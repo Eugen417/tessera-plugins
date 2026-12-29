@@ -4,7 +4,7 @@
   "av_wall_panel_controls": {
    "likes": 5,
    "rating": 4.8,
-   "ratings": 11,
+   "ratings": 12,
    "homes": 31
   },
   "birthdays": {
@@ -40,7 +40,7 @@
   "custom_card": {
    "likes": 45,
    "rating": 4.6,
-   "ratings": 173,
+   "ratings": 174,
    "homes": 129
   },
   "energy_flow": {
@@ -76,7 +76,7 @@
   "ora": {
    "likes": 28,
    "rating": 4.8,
-   "ratings": 104,
+   "ratings": 105,
    "homes": 111
   },
   "pentair_pool": {
@@ -105,8 +105,8 @@
   },
   "printer_monitor": {
    "likes": 2,
-   "rating": 4.7,
-   "ratings": 3,
+   "rating": 4.8,
+   "ratings": 4,
    "homes": 17
   },
   "pv_overview": {
@@ -118,8 +118,8 @@
   "radio": {
    "likes": 6,
    "rating": 4.7,
-   "ratings": 17,
-   "homes": 31
+   "ratings": 18,
+   "homes": 32
   },
   "scmt": {
    "likes": 3,
@@ -130,19 +130,19 @@
   "screen_camera": {
    "likes": 43,
    "rating": 4.7,
-   "ratings": 194,
+   "ratings": 195,
    "homes": 143
   },
   "select_buttons": {
    "likes": 6,
-   "rating": 4.5,
-   "ratings": 13,
-   "homes": 36
+   "rating": 4.6,
+   "ratings": 14,
+   "homes": 37
   },
   "status_tile": {
    "likes": 19,
    "rating": 4.7,
-   "ratings": 96,
+   "ratings": 97,
    "homes": 88
   },
   "textline": {
@@ -155,12 +155,12 @@
    "likes": 22,
    "rating": 4.6,
    "ratings": 73,
-   "homes": 82
+   "homes": 83
   },
   "timers": {
    "likes": 18,
-   "rating": 4.7,
-   "ratings": 68,
+   "rating": 4.6,
+   "ratings": 69,
    "homes": 69
   },
   "toothbrush": {
@@ -185,7 +185,7 @@
    "likes": 5,
    "rating": 4.7,
    "ratings": 35,
-   "homes": 26
+   "homes": 27
   }
  }
 }

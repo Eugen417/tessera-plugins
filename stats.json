@@ -16,7 +16,7 @@
   "code_lock": {
    "likes": 5,
    "rating": 4.3,
-   "ratings": 14,
+   "ratings": 15,
    "homes": 19
   },
   "countdown": {
@@ -40,8 +40,8 @@
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
-   "ratings": 180,
-   "homes": 130
+   "ratings": 182,
+   "homes": 131
   },
   "energy_flow": {
    "likes": 27,
@@ -51,8 +51,8 @@
   },
   "energy_flow_plus": {
    "likes": 5,
-   "rating": null,
-   "ratings": 2,
+   "rating": 4,
+   "ratings": 3,
    "homes": 4
   },
   "ha_task_list": {
@@ -65,7 +65,7 @@
    "likes": 0,
    "rating": 4,
    "ratings": 4,
-   "homes": 13
+   "homes": 14
   },
   "loctek_desk": {
    "likes": 1,
@@ -77,7 +77,7 @@
    "likes": 29,
    "rating": 4.8,
    "ratings": 107,
-   "homes": 110
+   "homes": 111
   },
   "pentair_pool": {
    "likes": 1,
@@ -89,7 +89,7 @@
    "likes": 8,
    "rating": 4.3,
    "ratings": 12,
-   "homes": 20
+   "homes": 21
   },
   "pomodoro": {
    "likes": 2,
@@ -112,14 +112,14 @@
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
-   "ratings": 13,
+   "ratings": 14,
    "homes": 31
   },
   "radio": {
    "likes": 7,
    "rating": 4.7,
    "ratings": 18,
-   "homes": 33
+   "homes": 34
   },
   "scmt": {
    "likes": 3,
@@ -130,7 +130,7 @@
   "screen_camera": {
    "likes": 43,
    "rating": 4.7,
-   "ratings": 205,
+   "ratings": 206,
    "homes": 144
   },
   "select_buttons": {
@@ -155,13 +155,13 @@
    "likes": 22,
    "rating": 4.6,
    "ratings": 73,
-   "homes": 82
+   "homes": 83
   },
   "timers": {
    "likes": 19,
    "rating": 4.6,
    "ratings": 72,
-   "homes": 71
+   "homes": 72
   },
   "toothbrush": {
    "likes": 6,
@@ -176,7 +176,7 @@
    "homes": 8
   },
   "wifi_qr": {
-   "likes": 18,
+   "likes": 19,
    "rating": 4.6,
    "ratings": 51,
    "homes": 38

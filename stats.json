@@ -15,8 +15,8 @@
   },
   "code_lock": {
    "likes": 5,
-   "rating": 4.4,
-   "ratings": 13,
+   "rating": 4.3,
+   "ratings": 14,
    "homes": 19
   },
   "countdown": {
@@ -40,7 +40,7 @@
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
-   "ratings": 178,
+   "ratings": 179,
    "homes": 131
   },
   "energy_flow": {
@@ -52,7 +52,7 @@
   "energy_flow_plus": {
    "likes": 5,
    "rating": null,
-   "ratings": 1,
+   "ratings": 2,
    "homes": 4
   },
   "ha_task_list": {
@@ -76,7 +76,7 @@
   "ora": {
    "likes": 28,
    "rating": 4.8,
-   "ratings": 106,
+   "ratings": 107,
    "homes": 110
   },
   "pentair_pool": {
@@ -89,7 +89,7 @@
    "likes": 8,
    "rating": 4.3,
    "ratings": 12,
-   "homes": 21
+   "homes": 20
   },
   "pomodoro": {
    "likes": 2,
@@ -111,15 +111,15 @@
   },
   "pv_overview": {
    "likes": 9,
-   "rating": 4.6,
-   "ratings": 11,
-   "homes": 30
+   "rating": 4.7,
+   "ratings": 13,
+   "homes": 31
   },
   "radio": {
    "likes": 7,
    "rating": 4.7,
    "ratings": 18,
-   "homes": 32
+   "homes": 33
   },
   "scmt": {
    "likes": 3,
@@ -131,7 +131,7 @@
    "likes": 43,
    "rating": 4.7,
    "ratings": 202,
-   "homes": 143
+   "homes": 144
   },
   "select_buttons": {
    "likes": 6,
@@ -173,12 +173,12 @@
    "likes": 1,
    "rating": 5,
    "ratings": 4,
-   "homes": 6
+   "homes": 7
   },
   "wifi_qr": {
    "likes": 18,
    "rating": 4.6,
-   "ratings": 50,
+   "ratings": 51,
    "homes": 37
   },
   "world_clock": {

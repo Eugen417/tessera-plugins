@@ -40,14 +40,14 @@
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
-   "ratings": 177,
+   "ratings": 178,
    "homes": 131
   },
   "energy_flow": {
    "likes": 27,
    "rating": 4.6,
    "ratings": 45,
-   "homes": 2
+   "homes": 1
   },
   "energy_flow_plus": {
    "likes": 5,
@@ -76,8 +76,8 @@
   "ora": {
    "likes": 28,
    "rating": 4.8,
-   "ratings": 105,
-   "homes": 111
+   "ratings": 106,
+   "homes": 110
   },
   "pentair_pool": {
    "likes": 1,
@@ -107,12 +107,12 @@
    "likes": 2,
    "rating": 4.8,
    "ratings": 4,
-   "homes": 17
+   "homes": 19
   },
   "pv_overview": {
    "likes": 9,
-   "rating": 4.8,
-   "ratings": 10,
+   "rating": 4.6,
+   "ratings": 11,
    "homes": 30
   },
   "radio": {
@@ -130,19 +130,19 @@
   "screen_camera": {
    "likes": 43,
    "rating": 4.7,
-   "ratings": 198,
-   "homes": 142
+   "ratings": 202,
+   "homes": 143
   },
   "select_buttons": {
    "likes": 6,
    "rating": 4.6,
    "ratings": 15,
-   "homes": 37
+   "homes": 38
   },
   "status_tile": {
    "likes": 19,
    "rating": 4.7,
-   "ratings": 98,
+   "ratings": 99,
    "homes": 88
   },
   "textline": {
@@ -155,7 +155,7 @@
    "likes": 22,
    "rating": 4.6,
    "ratings": 73,
-   "homes": 83
+   "homes": 84
   },
   "timers": {
    "likes": 18,

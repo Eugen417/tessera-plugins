@@ -11,7 +11,7 @@
    "likes": 3,
    "rating": null,
    "ratings": 2,
-   "homes": 6
+   "homes": 7
   },
   "code_lock": {
    "likes": 5,
@@ -41,7 +41,7 @@
    "likes": 47,
    "rating": 4.6,
    "ratings": 182,
-   "homes": 131
+   "homes": 132
   },
   "energy_flow": {
    "likes": 27,
@@ -107,16 +107,16 @@
    "likes": 3,
    "rating": 4.8,
    "ratings": 4,
-   "homes": 19
+   "homes": 20
   },
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
    "ratings": 14,
-   "homes": 31
+   "homes": 32
   },
   "radio": {
-   "likes": 7,
+   "likes": 8,
    "rating": 4.7,
    "ratings": 18,
    "homes": 34
@@ -130,19 +130,19 @@
   "screen_camera": {
    "likes": 43,
    "rating": 4.7,
-   "ratings": 206,
-   "homes": 144
+   "ratings": 207,
+   "homes": 146
   },
   "select_buttons": {
    "likes": 6,
    "rating": 4.6,
-   "ratings": 15,
-   "homes": 40
+   "ratings": 16,
+   "homes": 41
   },
   "status_tile": {
    "likes": 20,
    "rating": 4.7,
-   "ratings": 100,
+   "ratings": 101,
    "homes": 88
   },
   "textline": {
@@ -161,7 +161,7 @@
    "likes": 19,
    "rating": 4.6,
    "ratings": 72,
-   "homes": 72
+   "homes": 73
   },
   "toothbrush": {
    "likes": 6,

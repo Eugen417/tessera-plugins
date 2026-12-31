@@ -40,8 +40,8 @@
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
-   "ratings": 182,
-   "homes": 132
+   "ratings": 183,
+   "homes": 135
   },
   "energy_flow": {
    "likes": 27,
@@ -53,7 +53,7 @@
    "likes": 5,
    "rating": 4,
    "ratings": 3,
-   "homes": 4
+   "homes": 6
   },
   "ha_task_list": {
    "likes": 5,
@@ -76,8 +76,8 @@
   "ora": {
    "likes": 29,
    "rating": 4.8,
-   "ratings": 108,
-   "homes": 112
+   "ratings": 109,
+   "homes": 113
   },
   "pentair_pool": {
    "likes": 1,
@@ -100,25 +100,25 @@
   "power_origin": {
    "likes": 4,
    "rating": 4.4,
-   "ratings": 13,
-   "homes": 19
+   "ratings": 14,
+   "homes": 20
   },
   "printer_monitor": {
-   "likes": 3,
+   "likes": 4,
    "rating": 4.8,
-   "ratings": 4,
+   "ratings": 5,
    "homes": 20
   },
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
-   "ratings": 14,
-   "homes": 31
+   "ratings": 16,
+   "homes": 33
   },
   "radio": {
    "likes": 10,
-   "rating": 4.6,
-   "ratings": 19,
+   "rating": 4.5,
+   "ratings": 21,
    "homes": 34
   },
   "scmt": {
@@ -128,22 +128,22 @@
    "homes": 16
   },
   "screen_camera": {
-   "likes": 44,
+   "likes": 45,
    "rating": 4.7,
-   "ratings": 208,
+   "ratings": 213,
    "homes": 147
   },
   "select_buttons": {
    "likes": 7,
    "rating": 4.6,
    "ratings": 16,
-   "homes": 41
+   "homes": 42
   },
   "status_tile": {
    "likes": 20,
    "rating": 4.7,
    "ratings": 101,
-   "homes": 88
+   "homes": 90
   },
   "textline": {
    "likes": 0,
@@ -154,38 +154,38 @@
   "thermo_dial": {
    "likes": 22,
    "rating": 4.6,
-   "ratings": 73,
-   "homes": 83
+   "ratings": 75,
+   "homes": 84
   },
   "timers": {
    "likes": 19,
    "rating": 4.6,
    "ratings": 72,
-   "homes": 73
+   "homes": 72
   },
   "toothbrush": {
    "likes": 6,
-   "rating": 4.6,
-   "ratings": 17,
+   "rating": 4.7,
+   "ratings": 18,
    "homes": 11
   },
   "utility_stats": {
    "likes": 1,
    "rating": 5,
    "ratings": 4,
-   "homes": 8
+   "homes": 9
   },
   "wifi_qr": {
    "likes": 19,
    "rating": 4.6,
    "ratings": 51,
-   "homes": 38
+   "homes": 40
   },
   "world_clock": {
    "likes": 5,
    "rating": 4.7,
    "ratings": 35,
-   "homes": 27
+   "homes": 29
   }
  }
 }

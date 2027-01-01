@@ -40,8 +40,8 @@
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
-   "ratings": 183,
-   "homes": 135
+   "ratings": 184,
+   "homes": 136
   },
   "energy_flow": {
    "likes": 27,
@@ -77,7 +77,7 @@
    "likes": 29,
    "rating": 4.8,
    "ratings": 109,
-   "homes": 113
+   "homes": 116
   },
   "pentair_pool": {
    "likes": 1,
@@ -95,13 +95,13 @@
    "likes": 2,
    "rating": null,
    "ratings": 1,
-   "homes": 1
+   "homes": 2
   },
   "power_origin": {
    "likes": 4,
    "rating": 4.4,
    "ratings": 14,
-   "homes": 20
+   "homes": 19
   },
   "printer_monitor": {
    "likes": 4,
@@ -112,14 +112,14 @@
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
-   "ratings": 16,
+   "ratings": 17,
    "homes": 34
   },
   "radio": {
    "likes": 10,
    "rating": 4.5,
    "ratings": 21,
-   "homes": 34
+   "homes": 33
   },
   "scmt": {
    "likes": 3,
@@ -130,38 +130,38 @@
   "screen_camera": {
    "likes": 46,
    "rating": 4.7,
-   "ratings": 215,
-   "homes": 147
+   "ratings": 216,
+   "homes": 145
   },
   "select_buttons": {
    "likes": 7,
    "rating": 4.6,
    "ratings": 16,
-   "homes": 42
+   "homes": 41
   },
   "status_tile": {
    "likes": 20,
    "rating": 4.7,
-   "ratings": 101,
+   "ratings": 102,
    "homes": 89
   },
   "textline": {
    "likes": 0,
    "rating": null,
    "ratings": 1,
-   "homes": 7
+   "homes": 8
   },
   "thermo_dial": {
    "likes": 22,
    "rating": 4.6,
    "ratings": 75,
-   "homes": 86
+   "homes": 87
   },
   "timers": {
    "likes": 20,
    "rating": 4.6,
    "ratings": 73,
-   "homes": 73
+   "homes": 74
   },
   "toothbrush": {
    "likes": 6,

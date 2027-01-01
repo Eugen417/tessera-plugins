@@ -5,7 +5,7 @@
    "likes": 6,
    "rating": 4.8,
    "ratings": 12,
-   "homes": 29
+   "homes": 30
   },
   "birthdays": {
    "likes": 3,
@@ -107,13 +107,13 @@
    "likes": 4,
    "rating": 4.8,
    "ratings": 5,
-   "homes": 20
+   "homes": 21
   },
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
    "ratings": 16,
-   "homes": 33
+   "homes": 34
   },
   "radio": {
    "likes": 10,
@@ -128,9 +128,9 @@
    "homes": 16
   },
   "screen_camera": {
-   "likes": 45,
+   "likes": 46,
    "rating": 4.7,
-   "ratings": 214,
+   "ratings": 215,
    "homes": 147
   },
   "select_buttons": {
@@ -143,7 +143,7 @@
    "likes": 20,
    "rating": 4.7,
    "ratings": 101,
-   "homes": 90
+   "homes": 89
   },
   "textline": {
    "likes": 0,

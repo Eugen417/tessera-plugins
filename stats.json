@@ -32,16 +32,16 @@
    "homes": 6
   },
   "cronotermostato": {
-   "likes": 1,
+   "likes": 2,
    "rating": null,
-   "ratings": 0,
+   "ratings": 1,
    "homes": 2
   },
   "custom_card": {
    "likes": 47,
    "rating": 4.6,
    "ratings": 184,
-   "homes": 136
+   "homes": 137
   },
   "energy_flow": {
    "likes": 27,
@@ -51,8 +51,8 @@
   },
   "energy_flow_plus": {
    "likes": 5,
-   "rating": 4,
-   "ratings": 3,
+   "rating": 4.3,
+   "ratings": 4,
    "homes": 6
   },
   "ha_task_list": {
@@ -76,8 +76,8 @@
   "ora": {
    "likes": 29,
    "rating": 4.8,
-   "ratings": 109,
-   "homes": 116
+   "ratings": 111,
+   "homes": 117
   },
   "pentair_pool": {
    "likes": 1,
@@ -98,28 +98,28 @@
    "homes": 2
   },
   "power_origin": {
-   "likes": 4,
+   "likes": 5,
    "rating": 4.4,
    "ratings": 14,
-   "homes": 19
+   "homes": 20
   },
   "printer_monitor": {
    "likes": 4,
    "rating": 4.8,
-   "ratings": 5,
+   "ratings": 6,
    "homes": 21
   },
   "pv_overview": {
    "likes": 9,
    "rating": 4.7,
-   "ratings": 17,
-   "homes": 34
+   "ratings": 18,
+   "homes": 36
   },
   "radio": {
    "likes": 10,
    "rating": 4.5,
    "ratings": 21,
-   "homes": 33
+   "homes": 34
   },
   "scmt": {
    "likes": 3,
@@ -128,10 +128,10 @@
    "homes": 16
   },
   "screen_camera": {
-   "likes": 46,
+   "likes": 47,
    "rating": 4.7,
-   "ratings": 216,
-   "homes": 145
+   "ratings": 219,
+   "homes": 147
   },
   "select_buttons": {
    "likes": 7,
@@ -161,7 +161,7 @@
    "likes": 20,
    "rating": 4.6,
    "ratings": 73,
-   "homes": 74
+   "homes": 76
   },
   "toothbrush": {
    "likes": 6,
